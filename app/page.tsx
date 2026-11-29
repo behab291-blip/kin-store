@@ -4,8 +4,8 @@ import {supabase,configured} from "../lib/supabase";
 type Product={id:string;name:string;description:string|null;price:number;category:string;image_url:string|null;colors:string[];sizes:string[];stock:number;active:boolean};
 export default function Home(){
  const [products,setProducts]=useState<Product[]>([]),[filter,setFilter]=useState("all"),[cart,setCart]=useState<any[]>([]),[drawer,setDrawer]=useState(false),[chosen,setChosen]=useState<Product|null>(null),[size,setSize]=useState("M"),[color,setColor]=useState("Black"),[notice,setNotice]=useState(""),[checkout,setCheckout]=useState(false),[busy,setBusy]=useState(false),[done,setDone]=useState("");
- const [form,setForm]=useState({customer_name:"",phone:"",address:"",notes:""});
- useEffect(()=>{if(configured)supabase.from("products").select("*").eq("active",true).order("created_at",{ascending:false}).then(({data})=>setProducts(data||[]));},[]);
+const [form,setForm]=useState({customer_name:"",phone:"",address:"",notes:""});
+const [governorate,setGovernorate]=useState("القاهرة"); useEffect(()=>{if(configured)supabase.from("products").select("*").eq("active",true).order("created_at",{ascending:false}).then(({data})=>setProducts(data||[]));},[]);
  const shown=useMemo(()=>products.filter(p=>filter==="all"||p.category===filter),[products,filter]);
  const total=cart.reduce((s,x)=>s+x.price*x.qty,0);
  function add(){if(!chosen)return;setCart(c=>{let old=c.find(x=>x.id===chosen.id&&x.size===size&&x.color===color);return old?c.map(x=>x===old?{...x,qty:x.qty+1}:x):[...c,{...chosen,size,color,qty:1}]});setChosen(null);setNotice("Added to your bag");setTimeout(()=>setNotice(""),1800)}
