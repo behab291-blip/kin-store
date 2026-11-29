@@ -53,9 +53,10 @@ export default function Home(){
 
  const subtotal=cart.reduce((s,x)=>s+x.price*x.qty,0);
 
- const shippingFee=
-  governorate==="القاهرة"?65:
-  governorate==="الإسكندرية"?85:100;
+ // Shipping fees
+ const shippingFee =
+  governorate === "القاهرة" || governorate === "الجيزة" ? 65 :
+  governorate === "الإسكندرية" ? 85 : 100;
 
  const total=subtotal+shippingFee;
 
