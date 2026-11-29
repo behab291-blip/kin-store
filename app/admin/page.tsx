@@ -356,4 +356,120 @@ export default function Admin() {
                   </tr>
                 </thead>
 
-                <tbody
+
+                <tbody>
+                  {products.map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.name}</td>
+                      <td>EGP {p.price}</td>
+                      <td>{p.stock}</td>
+                      <td>{p.active ? "Visible" : "Hidden"}</td>
+                      <td>
+                        <button
+                          onClick={() =>
+                            setEdit({
+                              ...p,
+                              price: String(p.price),
+                              stock: String(p.stock),
+                              colors: (p.colors || []).join(", "),
+                              sizes: (p.sizes || []).join(", "),
+                            })
+                          }
+                        >
+                          Edit
+                        </button>{" "}
+                        ·{" "}
+                        <button
+                          className="danger"
+                          onClick={() => remove(p.id)}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {!products.length && (
+                <p className="muted">No products yet.</p>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab === "orders" && (
+          <>
+            <h1>Orders</h1>
+
+            {orders.map((o) => {
+              const shipping = Number(o.shipping_fee || 0);
+              const total = Number(o.total || 0);
+              const subtotal = total - shipping;
+
+              return (
+                <div className="panel" key={o.id}>
+                  <div className="row">
+                    <b>Order #{o.id.slice(0, 8)}</b>
+                    <b>EGP {total}</b>
+                  </div>
+
+                  <p>
+                    {o.customer_name} · {o.phone}
+                  </p>
+
+                  <p className="muted">{o.address}</p>
+
+                  <p className="muted">
+                    المحافظة: {o.governorate || "غير محددة"}
+                  </p>
+
+                  <p className="muted">
+                    {(o.items || [])
+                      .map(
+                        (x: any) =>
+                          `${x.name} (${x.size}/${x.color}) ×${x.qty}`
+                      )
+                      .join(" · ")}
+                  </p>
+
+                  <div className="row">
+                    <span>قيمة المنتجات</span>
+                    <span>EGP {subtotal}</span>
+                  </div>
+
+                  <div className="row">
+                    <span>الشحن</span>
+                    <span>EGP {shipping}</span>
+                  </div>
+
+                  <div className="row">
+                    <b>الإجمالي</b>
+                    <b>EGP {total}</b>
+                  </div>
+
+                  <div className="row">
+                    <span className="muted">Cash on delivery</span>
+
+                    <select
+                      value={o.status}
+                      onChange={(e) => status(o.id, e.target.value)}
+                    >
+                      <option value="new">New</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="shipped">Shipped</option>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </div>
+                </div>
+              );
+            })}
+
+            {!orders.length && <p className="muted">No orders yet.</p>}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
