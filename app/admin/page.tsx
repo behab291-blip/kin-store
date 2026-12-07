@@ -429,14 +429,59 @@ export default function Admin() {
                     المحافظة: {o.governorate || "غير محددة"}
                   </p>
 
-                  <p className="muted">
-                    {(o.items || [])
-                      .map(
-                        (x: any) =>
-                          `${x.name} (${x.size}/${x.color}) ×${x.qty}`
-                      )
-                      .join(" · ")}
-                  </p>
+                  <div style={{ display: "grid", gap: 12, margin: "15px 0" }}>
+                    {(o.items || []).map((x: any, index: number) => (
+                      <div
+                        key={index}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 12,
+                          borderBottom: "1px solid #ddd",
+                          paddingBottom: 12,
+                        }}
+                      >
+                        {x.image_url ? (
+                          <img
+                            src={x.image_url}
+                            alt={x.name || "Product"}
+                            style={{
+                              width: 75,
+                              height: 90,
+                              objectFit: "cover",
+                              borderRadius: 6,
+                              flexShrink: 0,
+                            }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: 75,
+                              height: 90,
+                              background: "#eee",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: 11,
+                              color: "#777",
+                              flexShrink: 0,
+                            }}
+                          >
+                            NO IMAGE
+                          </div>
+                        )}
+
+                        <div>
+                          <b>{x.name}</b>
+                          <div className="muted">
+                            {x.size} / {x.color}
+                          </div>
+                          <div className="muted">الكمية: {x.qty}</div>
+                          <div className="muted">السعر: EGP {x.price}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
 
                   <div className="row">
                     <span>قيمة المنتجات</span>
