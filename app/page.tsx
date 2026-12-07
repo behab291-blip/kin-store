@@ -73,8 +73,25 @@ export default function Home() {
       );
 
       return old
-        ? c.map((x) => (x === old ? { ...x, qty: x.qty + 1 } : x))
-        : [...c, { ...chosen, size, color, qty: 1 }];
+        ? c.map((x) =>
+            x === old
+              ? {
+                  ...x,
+                  image_url: chosen.image_url || null,
+                  qty: x.qty + 1,
+                }
+              : x
+          )
+        : [
+            ...c,
+            {
+              ...chosen,
+              image_url: chosen.image_url || null,
+              size,
+              color,
+              qty: 1,
+            },
+          ];
     });
 
     setChosen(null);
@@ -90,6 +107,11 @@ export default function Home() {
       return;
     }
 
+    if (cart.length === 0) {
+      setDone("Your bag is empty.");
+      return;
+    }
+
     setBusy(true);
     setDone("");
 
@@ -101,6 +123,7 @@ export default function Home() {
         governorate,
         shipping_fee: shippingFee,
         notes: form.notes,
+
         items: cart.map((x) => ({
           product_id: x.id,
           name: x.name,
@@ -110,6 +133,7 @@ export default function Home() {
           size: x.size,
           color: x.color,
         })),
+
         total,
         payment_method: "cash_on_delivery",
         status: "new",
