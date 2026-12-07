@@ -415,7 +415,22 @@ export default function Admin() {
               return (
                 <div className="panel" key={o.id}>
                   <div className="row">
-                    <b>Order #{o.id.slice(0, 8)}</b>
+                    <div>
+                      <b>Order #{o.id.slice(0, 8)}</b>
+                      <div
+                        className="muted"
+                        style={{ fontSize: 12, marginTop: 5 }}
+                      >
+                        تاريخ الطلب:{" "}
+                        {o.created_at
+                          ? new Date(o.created_at).toLocaleString("ar-EG", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                              timeZone: "Africa/Cairo",
+                            })
+                          : "غير متوفر"}
+                      </div>
+                    </div>
                     <b>EGP {total}</b>
                   </div>
 
