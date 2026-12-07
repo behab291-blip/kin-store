@@ -98,7 +98,7 @@ export default function Admin() {
 
         const { error } = await supabase.storage
           .from("product")
-          .upload(path, upload, { upsert: true });
+          .upload(path, upload);
 
         if (error) {
           setMsg("Image upload error: " + error.message);
