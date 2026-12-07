@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -86,59 +87,65 @@ export default function Admin() {
   async function save(e: any) {
     e.preventDefault();
     setBusy(true);
+    setMsg("");
 
-    let image = edit.image_url;
+    try {
+      let image = edit.image_url;
 
-    if (upload) {
-      const ext = upload.name.split(".").pop();
-      const path = Date.now() + "." + ext;
+      if (upload) {
+        const ext = upload.name.split(".").pop();
+        const path = Date.now() + "." + ext;
 
-      const { error } = await supabase.storage
-        .from("products")
-        .upload(path, upload, { upsert: true });
+        const { error } = await supabase.storage
+          .from("product")
+          .upload(path, upload, { upsert: true });
 
-      if (error) {
-        setMsg(error.message);
-        setBusy(false);
+        if (error) {
+          setMsg("Image upload error: " + error.message);
+          return;
+        }
+
+        image = supabase.storage
+          .from("product")
+          .getPublicUrl(path).data.publicUrl;
+      }
+
+      const payload = {
+        name: edit.name,
+        description: edit.description,
+        price: Number(edit.price),
+        category: edit.category,
+        image_url: image,
+        colors: edit.colors
+          .split(",")
+          .map((x: string) => x.trim())
+          .filter(Boolean),
+        sizes: edit.sizes
+          .split(",")
+          .map((x: string) => x.trim())
+          .filter(Boolean),
+        stock: Number(edit.stock),
+        active: edit.active,
+      };
+
+      const result = edit.id
+        ? await supabase.from("products").update(payload).eq("id", edit.id)
+        : await supabase.from("products").insert(payload);
+
+      if (result.error) {
+        setMsg("Product save error: " + result.error.message);
         return;
       }
 
-      image = supabase.storage.from("products").getPublicUrl(path).data.publicUrl;
+      setEdit(null);
+      setUpload(null);
+      setMsg("Product saved.");
+      await load();
+    } catch (err: any) {
+      setMsg("Error: " + (err?.message || String(err)));
+    } finally {
+      setBusy(false);
     }
-
-    const payload = {
-      name: edit.name,
-      description: edit.description,
-      price: Number(edit.price),
-      category: edit.category,
-      image_url: image,
-      colors: edit.colors
-        .split(",")
-        .map((x: string) => x.trim())
-        .filter(Boolean),
-      sizes: edit.sizes
-        .split(",")
-        .map((x: string) => x.trim())
-        .filter(Boolean),
-      stock: Number(edit.stock),
-      active: edit.active,
-    };
-
-    const result = edit.id
-      ? await supabase.from("products").update(payload).eq("id", edit.id)
-      : await supabase.from("products").insert(payload);
-
-    setBusy(false);
-
-    if (result.error) {
-      setMsg(result.error.message);
-      return;
-    }
-
-    setEdit(null);
-    setUpload(null);
-    setMsg("Product saved.");
-    load();
   }
 
   async function remove(id: string) {
@@ -354,7 +361,6 @@ export default function Admin() {
                     <th>ACTIONS</th>
                   </tr>
                 </thead>
-
 
                 <tbody>
                   {products.map((p) => (
