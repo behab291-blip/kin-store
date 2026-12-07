@@ -14,6 +14,7 @@ export default function Admin() {
   const [msg, setMsg] = useState("");
   const [edit, setEdit] = useState<any>(null);
   const [upload, setUpload] = useState<File | null>(null);
+  const [backUpload, setBackUpload] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
   const blank = {
@@ -22,6 +23,7 @@ export default function Admin() {
     price: "",
     category: "hoodie",
     image_url: "",
+    back_image_url: "",
     colors: "Black, White, Beige, Gray, Navy, Brown, Olive, Burgundy",
     sizes: "S, M, L, XL",
     stock: "10",
@@ -84,30 +86,39 @@ export default function Admin() {
     }
   }
 
+  async function uploadProductImage(file: File, prefix: string) {
+    const originalExt = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const ext = /^[a-z0-9]+$/.test(originalExt) ? originalExt : "jpg";
+    const path = `${prefix}-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2)}.${ext}`;
+
+    const { error } = await supabase.storage
+      .from("product")
+      .upload(path, file);
+
+    if (error) throw error;
+
+    return supabase.storage
+      .from("product")
+      .getPublicUrl(path).data.publicUrl;
+  }
+
   async function save(e: any) {
     e.preventDefault();
     setBusy(true);
     setMsg("");
 
     try {
-      let image = edit.image_url;
+      let image = edit.image_url || "";
+      let backImage = edit.back_image_url || "";
 
       if (upload) {
-        const ext = upload.name.split(".").pop();
-        const path = Date.now() + "." + ext;
+        image = await uploadProductImage(upload, "front");
+      }
 
-        const { error } = await supabase.storage
-          .from("product")
-          .upload(path, upload);
-
-        if (error) {
-          setMsg("Image upload error: " + error.message);
-          return;
-        }
-
-        image = supabase.storage
-          .from("product")
-          .getPublicUrl(path).data.publicUrl;
+      if (backUpload) {
+        backImage = await uploadProductImage(backUpload, "back");
       }
 
       const payload = {
@@ -116,6 +127,7 @@ export default function Admin() {
         price: Number(edit.price),
         category: edit.category,
         image_url: image,
+        back_image_url: backImage,
         colors: edit.colors
           .split(",")
           .map((x: string) => x.trim())
@@ -139,7 +151,8 @@ export default function Admin() {
 
       setEdit(null);
       setUpload(null);
-      setMsg("Product saved.");
+      setBackUpload(null);
+      setMsg("Product saved successfully.");
       await load();
     } catch (err: any) {
       setMsg("Error: " + (err?.message || String(err)));
@@ -257,6 +270,7 @@ export default function Admin() {
                 onClick={() => {
                   setEdit({ ...blank });
                   setUpload(null);
+                  setBackUpload(null);
                 }}
               >
                 + ADD PRODUCT
@@ -308,7 +322,7 @@ export default function Admin() {
                   </label>
 
                   <label className="field">
-                    Product image
+                    صورة الوش (Front image)
                     <input
                       type="file"
                       accept="image/*"
@@ -316,14 +330,59 @@ export default function Admin() {
                         setUpload(e.target.files?.[0] || null)
                       }
                     />
+                    {edit.image_url && (
+                      <img
+                        src={edit.image_url}
+                        alt="Front"
+                        style={{
+                          width: 90,
+                          height: 110,
+                          objectFit: "cover",
+                          marginTop: 8,
+                        }}
+                      />
+                    )}
+                  </label>
+
+                  <label className="field">
+                    صورة الظهر (Back image)
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) =>
+                        setBackUpload(e.target.files?.[0] || null)
+                      }
+                    />
+                    {edit.back_image_url && (
+                      <img
+                        src={edit.back_image_url}
+                        alt="Back"
+                        style={{
+                          width: 90,
+                          height: 110,
+                          objectFit: "cover",
+                          marginTop: 8,
+                        }}
+                      />
+                    )}
                   </label>
 
                   <label className="field full">
-                    Or image URL
+                    رابط صورة الوش
                     <input
                       value={edit.image_url || ""}
                       onChange={(e) =>
                         setEdit({ ...edit, image_url: e.target.value })
+                      }
+                    />
+                  </label>
+
+                  <label className="field full">
+                    رابط صورة الظهر
+                    <input
+                      value={edit.back_image_url || ""}
+                      onChange={(e) =>
+                        setEdit({ ...edit, back_image_url: e.target.value })
                       }
                     />
                   </label>
@@ -374,6 +433,7 @@ export default function Admin() {
                           onClick={() =>
                             setEdit({
                               ...p,
+                              back_image_url: p.back_image_url || "",
                               price: String(p.price),
                               stock: String(p.stock),
                               colors: (p.colors || []).join(", "),
