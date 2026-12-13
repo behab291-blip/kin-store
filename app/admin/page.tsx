@@ -15,6 +15,7 @@ export default function Admin() {
   const [edit, setEdit] = useState<any>(null);
   const [upload, setUpload] = useState<File | null>(null);
   const [backUpload, setBackUpload] = useState<File | null>(null);
+  const [galleryUploads, setGalleryUploads] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
 
   const blank = {
@@ -24,6 +25,7 @@ export default function Admin() {
     category: "hoodie",
     image_url: "",
     back_image_url: "",
+    gallery_images: [],
     colors: "Black, White, Beige, Gray, Navy, Brown, Olive, Burgundy",
     sizes: "S, M, L, XL",
     stock: "10",
@@ -121,6 +123,17 @@ export default function Admin() {
         backImage = await uploadProductImage(backUpload, "back");
       }
 
+      const existingGallery = Array.isArray(edit.gallery_images)
+        ? edit.gallery_images.filter((url: any) => typeof url === "string")
+        : [];
+      const uploadedGallery: string[] = [];
+
+      for (let i = 0; i < galleryUploads.length; i++) {
+        uploadedGallery.push(
+          await uploadProductImage(galleryUploads[i], `gallery-${i + 1}`)
+        );
+      }
+
       const payload = {
         name: edit.name,
         description: edit.description,
@@ -128,6 +141,7 @@ export default function Admin() {
         category: edit.category,
         image_url: image,
         back_image_url: backImage,
+        gallery_images: [...existingGallery, ...uploadedGallery],
         colors: edit.colors
           .split(",")
           .map((x: string) => x.trim())
@@ -152,6 +166,7 @@ export default function Admin() {
       setEdit(null);
       setUpload(null);
       setBackUpload(null);
+      setGalleryUploads([]);
       setMsg("Product saved successfully.");
       await load();
     } catch (err: any) {
@@ -271,6 +286,7 @@ export default function Admin() {
                   setEdit({ ...blank });
                   setUpload(null);
                   setBackUpload(null);
+                  setGalleryUploads([]);
                 }}
               >
                 + ADD PRODUCT
@@ -281,7 +297,15 @@ export default function Admin() {
               <form className="panel" onSubmit={save}>
                 <div className="row">
                   <h2>{edit.id ? "Edit product" : "New product"}</h2>
-                  <button type="button" onClick={() => setEdit(null)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEdit(null);
+                      setUpload(null);
+                      setBackUpload(null);
+                      setGalleryUploads([]);
+                    }}
+                  >
                     ✕
                   </button>
                 </div>
@@ -368,6 +392,76 @@ export default function Admin() {
                   </label>
 
                   <label className="field full">
+                    صور إضافية للمنتج (يمكنك اختيار أكثر من صورة)
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={(e) =>
+                        setGalleryUploads(Array.from(e.target.files || []))
+                      }
+                    />
+                    <small className="muted">
+                      الصور الإضافية الحالية:
+                    </small>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 10,
+                        marginTop: 10,
+                      }}
+                    >
+                      {(Array.isArray(edit.gallery_images)
+                        ? edit.gallery_images
+                        : []
+                      ).map((url: string, index: number) => (
+                        <div
+                          key={`${url}-${index}`}
+                          style={{ textAlign: "center" }}
+                        >
+                          <img
+                            src={url}
+                            alt={`Product gallery ${index + 1}`}
+                            style={{
+                              width: 75,
+                              height: 90,
+                              objectFit: "cover",
+                              borderRadius: 6,
+                              display: "block",
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="danger"
+                            style={{ marginTop: 4, fontSize: 12 }}
+                            onClick={() =>
+                              setEdit({
+                                ...edit,
+                                gallery_images: edit.gallery_images.filter(
+                                  (_: string, i: number) => i !== index
+                                ),
+                              })
+                            }
+                          >
+                            حذف
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    {galleryUploads.length > 0 && (
+                      <div className="muted" style={{ marginTop: 10 }}>
+                        الصور الجديدة المختارة:
+                        {galleryUploads.map((file, index) => (
+                          <div key={`${file.name}-${index}`}>
+                            {file.name}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </label>
+
+                  <label className="field full">
                     رابط صورة الوش
                     <input
                       value={edit.image_url || ""}
@@ -430,16 +524,22 @@ export default function Admin() {
                       <td>{p.active ? "Visible" : "Hidden"}</td>
                       <td>
                         <button
-                          onClick={() =>
+                          onClick={() => {
+                            setUpload(null);
+                            setBackUpload(null);
+                            setGalleryUploads([]);
                             setEdit({
                               ...p,
                               back_image_url: p.back_image_url || "",
+                              gallery_images: Array.isArray(p.gallery_images)
+                                ? p.gallery_images
+                                : [],
                               price: String(p.price),
                               stock: String(p.stock),
                               colors: (p.colors || []).join(", "),
                               sizes: (p.sizes || []).join(", "),
-                            })
-                          }
+                            });
+                          }}
                         >
                           Edit
                         </button>{" "}
