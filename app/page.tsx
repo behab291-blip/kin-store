@@ -25,6 +25,7 @@ export default function Home() {
   const [cart, setCart] = useState<any[]>([]);
   const [drawer, setDrawer] = useState(false);
   const [chosen, setChosen] = useState<Product | null>(null);
+  const [productImageIndex, setProductImageIndex] = useState(0);
   const [size, setSize] = useState("M");
   const [color, setColor] = useState("Black");
   const [notice, setNotice] = useState("");
@@ -102,6 +103,12 @@ export default function Home() {
         : 100;
 
   const total = subtotal + shippingFee;
+
+  const chosenImages = chosen
+    ? [chosen.image_url, chosen.back_image_url, ...(chosen.gallery_images || [])].filter(
+        (image): image is string => Boolean(image)
+      )
+    : [];
 
   const currentPrintPrice = !printEnabled
     ? 0
@@ -293,6 +300,7 @@ export default function Home() {
 
   function openProduct(product: Product) {
     setChosen(product);
+    setProductImageIndex(0);
     setSize(product.sizes?.[0] || "M");
     setColor(product.colors?.[0] || "Black");
     setPrintEnabled(false);
@@ -514,7 +522,71 @@ export default function Home() {
               <h2>{chosen.name}</h2>
               <button onClick={() => setChosen(null)}>✕</button>
             </div>
-            <div className="muted">EGP {chosen.price}</div>
+
+            <div style={{ marginTop: 12 }}>
+              <div
+                style={{
+                  width: "100%",
+                  maxWidth: 390,
+                  aspectRatio: "3 / 4",
+                  margin: "0 auto",
+                  background: "#f1f1f1",
+                  borderRadius: 10,
+                  overflow: "hidden",
+                  display: "grid",
+                  placeItems: "center",
+                }}
+              >
+                {chosenImages.length > 0 ? (
+                  <img
+                    src={chosenImages[Math.min(productImageIndex, chosenImages.length - 1)]}
+                    alt={`${chosen.name} product view`}
+                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                  />
+                ) : (
+                  <div className="placeholder">KIN</div>
+                )}
+              </div>
+              {chosenImages.length > 1 && (
+                <div style={{ display: "flex", gap: 8, overflowX: "auto", marginTop: 10 }}>
+                  {chosenImages.map((image, index) => (
+                    <button
+                      key={`${image}-${index}`}
+                      type="button"
+                      onClick={() => setProductImageIndex(index)}
+                      aria-label={`Show product image ${index + 1}`}
+                      style={{
+                        flex: "0 0 66px",
+                        width: 66,
+                        height: 78,
+                        padding: 3,
+                        border: productImageIndex === index ? "2px solid #171717" : "1px solid #ccc",
+                        borderRadius: 7,
+                        background: "white",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <img src={image} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div style={{ marginTop: 14 }}>
+              <div className="row" style={{ alignItems: "baseline" }}>
+                <b style={{ fontSize: 20 }}>EGP {Number(chosen.price).toLocaleString("en-EG")}</b>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {chosen.category === "hoodie" ? "HOODIE" : "T-SHIRT"}
+                </span>
+              </div>
+              {chosen.description && (
+                <p style={{ fontSize: 13, lineHeight: 1.7, margin: "8px 0" }}>{chosen.description}</p>
+              )}
+              <p className="muted" style={{ fontSize: 12, margin: "6px 0 12px" }}>
+                {Number(chosen.stock) > 0 ? `متاح — ${chosen.stock} قطعة` : "يرجى التأكد من التوفر"}
+              </p>
+            </div>
             <p style={{ fontSize: 13 }}>Choose size</p>
             {(chosen.sizes?.length ? chosen.sizes : ["S", "M", "L", "XL"]).map(
               (s) => (
