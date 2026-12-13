@@ -291,6 +291,22 @@ export default function Home() {
     }
   }
 
+  function openProduct(product: Product) {
+    setChosen(product);
+    setSize(product.sizes?.[0] || "M");
+    setColor(product.colors?.[0] || "Black");
+    setPrintEnabled(false);
+    setPrintSize("small");
+    setPrintSides("front");
+    setPrintPreviewSide("front");
+    setFrontDesignFile(null);
+    setBackDesignFile(null);
+    setFrontDesignPreview("");
+    setBackDesignPreview("");
+    setFrontPosition({ x: 50, y: 48, scale: 1 });
+    setBackPosition({ x: 50, y: 48, scale: 1 });
+  }
+
   return (
     <main>
       <header className="top">
@@ -396,7 +412,20 @@ export default function Home() {
 
         <div className="grid">
           {shown.map((p) => (
-            <article className="card" key={p.id}>
+            <article
+              className="card"
+              key={p.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => openProduct(p)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openProduct(p);
+                }
+              }}
+              style={{ cursor: "pointer" }}
+            >
               <div className="photo">
                 {p.image_url ? (
                   <img src={p.image_url} alt={p.name} />
@@ -416,20 +445,9 @@ export default function Home() {
                   </div>
                   <button
                     className="btn"
-                    onClick={() => {
-                      setChosen(p);
-                      setSize(p.sizes?.[0] || "M");
-                      setColor(p.colors?.[0] || "Black");
-                      setPrintEnabled(false);
-                      setPrintSize("small");
-                      setPrintSides("front");
-                      setPrintPreviewSide("front");
-                      setFrontDesignFile(null);
-                      setBackDesignFile(null);
-                      setFrontDesignPreview("");
-                      setBackDesignPreview("");
-                      setFrontPosition({ x: 50, y: 48, scale: 1 });
-                      setBackPosition({ x: 50, y: 48, scale: 1 });
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openProduct(p);
                     }}
                   >
                     ADD +
