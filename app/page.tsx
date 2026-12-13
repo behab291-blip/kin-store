@@ -19,6 +19,21 @@ type Product = {
   active: boolean;
 };
 
+function getColorHex(color: string) {
+  const key = color.trim().toLowerCase();
+  const colors: Record<string, string> = {
+    black: "#171717", white: "#ffffff", beige: "#d8c3a5", gray: "#8b8b8b", grey: "#8b8b8b",
+    navy: "#172b4d", brown: "#70452f", olive: "#687044", burgundy: "#721c35",
+    red: "#c62828", blue: "#2457a6", lightblue: "#8bbce8", green: "#28734b",
+    yellow: "#f2cf45", orange: "#e98232", pink: "#e7a4b5", purple: "#754b91",
+    cream: "#f1e7d2", charcoal: "#414141", khaki: "#b5a477",
+    أسود: "#171717", أبيض: "#ffffff", ابيض: "#ffffff", بيج: "#d8c3a5", رمادي: "#8b8b8b",
+    كحلي: "#172b4d", بني: "#70452f", زيتي: "#687044", نبيتي: "#721c35", أحمر: "#c62828",
+    أزرق: "#2457a6", أخضر: "#28734b", أصفر: "#f2cf45", وردي: "#e7a4b5", موف: "#754b91",
+  };
+  return colors[key] || "#b8b8b8";
+}
+
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [filter, setFilter] = useState("all");
@@ -514,16 +529,19 @@ export default function Home() {
       {chosen && (
         <div className="overlay" onClick={() => setChosen(null)}>
           <div
-            className="drawer"
-            style={{ height: "auto", maxHeight: "90vh", margin: "auto" }}
+            className="drawer product-drawer"
+            style={{ height: "auto", maxHeight: "94vh", margin: "auto" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="row">
-              <h2>{chosen.name}</h2>
-              <button onClick={() => setChosen(null)}>✕</button>
+            <div className="product-modal-head">
+              <div>
+                <div className="product-kicker">KIN / MADE TO BE YOURS</div>
+                <h2>{chosen.name}</h2>
+              </div>
+              <button className="product-close" aria-label="Close" onClick={() => setChosen(null)}>✕</button>
             </div>
 
-            <div style={{ marginTop: 12 }}>
+            <div className="product-gallery" style={{ marginTop: 12 }}>
               <div
                 style={{
                   width: "100%",
@@ -531,7 +549,7 @@ export default function Home() {
                   aspectRatio: "3 / 4",
                   margin: "0 auto",
                   background: "#f1f1f1",
-                  borderRadius: 10,
+                  borderRadius: 16,
                   overflow: "hidden",
                   display: "grid",
                   placeItems: "center",
@@ -573,9 +591,9 @@ export default function Home() {
               )}
             </div>
 
-            <div style={{ marginTop: 14 }}>
+            <div className="product-info" style={{ marginTop: 14 }}>
               <div className="row" style={{ alignItems: "baseline" }}>
-                <b style={{ fontSize: 20 }}>EGP {Number(chosen.price).toLocaleString("en-EG")}</b>
+                <b className="product-price" style={{ fontSize: 20 }}>EGP {Number(chosen.price).toLocaleString("en-EG")}</b>
                 <span className="muted" style={{ fontSize: 12 }}>
                   {chosen.category === "hoodie" ? "HOODIE" : "T-SHIRT"}
                 </span>
@@ -587,7 +605,8 @@ export default function Home() {
                 {Number(chosen.stock) > 0 ? `متاح — ${chosen.stock} قطعة` : "يرجى التأكد من التوفر"}
               </p>
             </div>
-            <p style={{ fontSize: 13 }}>Choose size</p>
+            <div className="product-option-block">
+            <p className="option-title">CHOOSE SIZE <span>اختار المقاس</span></p>
             {(chosen.sizes?.length ? chosen.sizes : ["S", "M", "L", "XL"]).map(
               (s) => (
                 <button
@@ -599,19 +618,24 @@ export default function Home() {
                 </button>
               )
             )}
-            <p style={{ fontSize: 13 }}>Choose color</p>
-            {(chosen.colors?.length ? chosen.colors : ["Black", "White"]).map(
-              (c) => (
+            <p className="option-title color-title">COLOR <span>اللون المختار: {color}</span></p>
+            <div className="color-options">
+              {(chosen.colors?.length ? chosen.colors : ["Black", "White"]).map((c) => (
                 <button
                   key={c}
-                  className={"sizebtn " + (color === c ? "selected" : "")}
+                  type="button"
+                  className={"color-choice " + (color === c ? "is-selected" : "")}
                   onClick={() => setColor(c)}
+                  aria-label={c}
+                  aria-pressed={color === c}
+                  title={c}
                 >
-                  {c}
+                  <span className="color-dot" style={{ background: getColorHex(c) }} />
                 </button>
-              )
-            )}
-            <div style={{ borderTop: "1px solid #ddd", marginTop: 18, paddingTop: 16 }}>
+              ))}
+            </div>
+            </div>
+            <div className="print-panel" style={{ marginTop: 18, paddingTop: 16 }}>
               <div className="row">
                 <b>Customize Your Print</b>
                 <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13 }}>
@@ -901,6 +925,48 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      <style jsx>{`
+        .product-drawer {
+          width: min(100%, 560px) !important;
+          padding: 22px !important;
+          border-radius: 22px 22px 0 0 !important;
+          background: #fff !important;
+          color: #171717;
+          box-shadow: 0 -16px 60px rgba(0,0,0,.18);
+          overflow-y: auto;
+        }
+        .product-modal-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:12px; }
+        .product-kicker { color:#8b8b8b; font-size:9px; letter-spacing:2.4px; font-weight:800; margin-bottom:6px; }
+        .product-modal-head h2 { margin:0; font-size:25px; line-height:1.15; letter-spacing:-.7px; }
+        .product-close { width:38px; height:38px; flex:0 0 38px; border:1px solid #e5e5e5; border-radius:50%; background:#fafafa; font-size:18px; cursor:pointer; }
+        .product-gallery > div:first-child { background:linear-gradient(145deg,#f7f7f5,#ecece9) !important; }
+        .product-gallery img { transition:opacity .2s ease; }
+        .product-info { border-bottom:1px solid #ededed; padding-bottom:14px; }
+        .product-price { font-size:23px !important; letter-spacing:-.5px; }
+        .product-option-block { padding-top:15px; }
+        .option-title { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px !important; font-weight:900; letter-spacing:1.3px; margin:0 0 12px !important; }
+        .option-title span { color:#999; font-size:10px; letter-spacing:0; font-weight:500; }
+        .product-drawer .sizebtn { min-width:43px; height:42px; margin:0 7px 8px 0; border:1px solid #dedede; border-radius:9px; background:#fff; color:#222; font-size:13px; transition:all .18s ease; }
+        .product-drawer .sizebtn.selected { background:#171717; color:#fff; border-color:#171717; box-shadow:0 4px 12px rgba(0,0,0,.13); }
+        .color-title { margin-top:13px !important; }
+        .color-options { display:flex; flex-wrap:wrap; gap:13px 15px; padding:2px 0 8px; }
+        .color-choice { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:4px; border:0; background:transparent; color:#444; cursor:pointer; }
+        .color-dot { width:34px; height:34px; display:block; border-radius:50%; border:1px solid rgba(0,0,0,.16); box-shadow:inset 0 0 0 2px rgba(255,255,255,.65); transition:transform .18s ease, box-shadow .18s ease; }
+        .color-choice.is-selected .color-dot { transform:scale(1.08); box-shadow:0 0 0 2px #fff,0 0 0 4px #171717; }
+                .print-panel { border-top:1px solid #e9e9e9; }
+        .print-panel > .row b { font-size:15px; letter-spacing:-.2px; }
+        .print-panel .field { display:grid; gap:8px; font-size:12px; font-weight:700; }
+        .print-panel input[type="file"] { width:100%; padding:12px; border:1px dashed #cfcfcf; border-radius:11px; background:#fafafa; font-size:11px; }
+        .print-panel input[type="range"] { accent-color:#171717; }
+        .product-drawer .btn { min-height:48px; border-radius:11px; letter-spacing:1px; font-weight:800; }
+        @media (max-width:600px) {
+          .product-drawer { width:100% !important; max-height:96vh !important; padding:18px 17px calc(20px + env(safe-area-inset-bottom)) !important; border-radius:20px 20px 0 0 !important; }
+          .product-modal-head h2 { font-size:22px; }
+          .product-gallery > div:first-child { max-width:100% !important; aspect-ratio: .92 !important; }
+          .color-options { gap:12px 13px; }
+        }
+      `}</style>
     </main>
   );
 }
