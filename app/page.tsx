@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, configured } from "../lib/supabase";
 
 type Product = {
@@ -11,6 +11,8 @@ type Product = {
   price: number;
   category: string;
   image_url: string | null;
+  back_image_url?: string | null;
+  gallery_images?: string[] | null;
   colors: string[];
   sizes: string[];
   stock: number;
@@ -29,6 +31,24 @@ export default function Home() {
   const [checkout, setCheckout] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
+  const [printPricing, setPrintPricing] = useState({
+    small_front: 50,
+    large_front: 100,
+    small_front_back: 90,
+    large_front_back: 170,
+  });
+  const [printEnabled, setPrintEnabled] = useState(false);
+  const [printSize, setPrintSize] = useState("small");
+  const [printSides, setPrintSides] = useState("front");
+  const [printPreviewSide, setPrintPreviewSide] = useState("front");
+  const [frontDesignFile, setFrontDesignFile] = useState<File | null>(null);
+  const [backDesignFile, setBackDesignFile] = useState<File | null>(null);
+  const [frontDesignPreview, setFrontDesignPreview] = useState("");
+  const [backDesignPreview, setBackDesignPreview] = useState("");
+  const [frontPosition, setFrontPosition] = useState({ x: 50, y: 48, scale: 1 });
+  const [backPosition, setBackPosition] = useState({ x: 50, y: 48, scale: 1 });
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const draggingDesign = useRef(false);
   const [governorate, setGovernorate] = useState("القاهرة");
   const [form, setForm] = useState({
     customer_name: "",
@@ -48,6 +68,25 @@ export default function Home() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!configured) return;
+    supabase
+      .from("print_pricing")
+      .select("small_front, large_front, small_front_back, large_front_back")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          setPrintPricing({
+            small_front: Number(data.small_front),
+            large_front: Number(data.large_front),
+            small_front_back: Number(data.small_front_back),
+            large_front_back: Number(data.large_front_back),
+          });
+        }
+      });
+  }, []);
+
   const shown = useMemo(
     () => products.filter((p) => filter === "all" || p.category === filter),
     [products, filter]
@@ -64,39 +103,125 @@ export default function Home() {
 
   const total = subtotal + shippingFee;
 
-  function add() {
-    if (!chosen) return;
+  const currentPrintPrice = !printEnabled
+    ? 0
+    : printSides === "front"
+      ? printSize === "small"
+        ? printPricing.small_front
+        : printPricing.large_front
+      : printSize === "small"
+        ? printPricing.small_front_back
+        : printPricing.large_front_back;
 
-    setCart((c) => {
-      const old = c.find(
-        (x) => x.id === chosen.id && x.size === size && x.color === color
-      );
-
-      return old
-        ? c.map((x) =>
-            x === old
-              ? {
-                  ...x,
-                  image_url: chosen.image_url || null,
-                  qty: x.qty + 1,
-                }
-              : x
-          )
-        : [
-            ...c,
-            {
-              ...chosen,
-              image_url: chosen.image_url || null,
-              size,
-              color,
-              qty: 1,
-            },
-          ];
+  async function uploadCustomerDesign(file: File, prefix: string) {
+    const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+    const safeExt = ext === "jpg" || ext === "jpeg" || ext === "png" ? ext : "png";
+    const path = `customer-designs/${Date.now()}-${Math.random().toString(36).slice(2)}-${prefix}.${safeExt}`;
+    const { error } = await supabase.storage.from("designs").upload(path, file, {
+      contentType: file.type || "image/png",
+      upsert: false,
     });
+    if (error) throw error;
+    return path;
+  }
 
-    setChosen(null);
-    setNotice("Added to your bag");
-    setTimeout(() => setNotice(""), 1800);
+  async function add() {
+    if (!chosen || busy) return;
+    if (printEnabled && !frontDesignFile) {
+      setNotice("ارفع تصميم الوش الأول");
+      return;
+    }
+    if (printEnabled && printSides === "front_back" && !backDesignFile) {
+      setNotice("ارفع تصميم الظهر كمان");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      let frontDesignPath: string | null = null;
+      let backDesignPath: string | null = null;
+      if (printEnabled && frontDesignFile) {
+        frontDesignPath = await uploadCustomerDesign(frontDesignFile, "front");
+      }
+      if (printEnabled && printSides === "front_back" && backDesignFile) {
+        backDesignPath = await uploadCustomerDesign(backDesignFile, "back");
+      }
+
+      const printPrice = currentPrintPrice;
+      const item = {
+        ...chosen,
+        image_url: chosen.image_url || null,
+        size,
+        color,
+        qty: 1,
+        base_price: Number(chosen.price),
+        print_enabled: printEnabled,
+        print_size: printEnabled ? printSize : null,
+        print_sides: printEnabled ? printSides : null,
+        print_price: printPrice,
+        price: Number(chosen.price) + printPrice,
+        front_design_path: frontDesignPath,
+        back_design_path: backDesignPath,
+        front_position: printEnabled ? frontPosition : null,
+        back_position: printEnabled && printSides === "front_back" ? backPosition : null,
+      };
+
+      // Each customized item stays separate so its uploaded artwork and placement are preserved.
+      setCart((c) => [...c, item]);
+      setChosen(null);
+      setPrintEnabled(false);
+      setFrontDesignFile(null);
+      setBackDesignFile(null);
+      setFrontDesignPreview("");
+      setBackDesignPreview("");
+      setPrintSize("small");
+      setPrintSides("front");
+      setPrintPreviewSide("front");
+      setFrontPosition({ x: 50, y: 48, scale: 1 });
+      setBackPosition({ x: 50, y: 48, scale: 1 });
+      setNotice("Added to your bag");
+      setTimeout(() => setNotice(""), 2200);
+    } catch (err: any) {
+      setNotice("تعذر رفع التصميم: " + (err?.message || String(err)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleDesignFile(file: File | undefined, side: "front" | "back") {
+    if (!file) return;
+    if (! ["image/png", "image/jpeg"].includes(file.type)) {
+      setNotice("ارفع صورة PNG أو JPG فقط");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setNotice("حجم الصورة لازم يكون أقل من 8 ميجابايت");
+      return;
+    }
+    const preview = URL.createObjectURL(file);
+    if (side === "front") {
+      setFrontDesignFile(file);
+      setFrontDesignPreview(preview);
+      setPrintPreviewSide("front");
+    } else {
+      setBackDesignFile(file);
+      setBackDesignPreview(preview);
+      setPrintPreviewSide("back");
+    }
+  }
+
+  function moveDesignPointer(e: any) {
+    if (!draggingDesign.current || !stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const next = {
+      x: Math.max(8, Math.min(92, ((e.clientX - rect.left) / rect.width) * 100)),
+      y: Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100)),
+    };
+    if (printPreviewSide === "front") {
+      setFrontPosition((p) => ({ ...p, ...next }));
+    } else {
+      setBackPosition((p) => ({ ...p, ...next }));
+    }
   }
 
   async function order(e: any) {
@@ -132,6 +257,15 @@ export default function Home() {
           qty: x.qty,
           size: x.size,
           color: x.color,
+          base_price: x.base_price ?? x.price,
+          print_enabled: Boolean(x.print_enabled),
+          print_size: x.print_size || null,
+          print_sides: x.print_sides || null,
+          print_price: Number(x.print_price || 0),
+          front_design_path: x.front_design_path || null,
+          back_design_path: x.back_design_path || null,
+          front_position: x.front_position || null,
+          back_position: x.back_position || null,
         })),
 
         total,
@@ -286,6 +420,16 @@ export default function Home() {
                       setChosen(p);
                       setSize(p.sizes?.[0] || "M");
                       setColor(p.colors?.[0] || "Black");
+                      setPrintEnabled(false);
+                      setPrintSize("small");
+                      setPrintSides("front");
+                      setPrintPreviewSide("front");
+                      setFrontDesignFile(null);
+                      setBackDesignFile(null);
+                      setFrontDesignPreview("");
+                      setBackDesignPreview("");
+                      setFrontPosition({ x: 50, y: 48, scale: 1 });
+                      setBackPosition({ x: 50, y: 48, scale: 1 });
                     }}
                   >
                     ADD +
@@ -377,12 +521,123 @@ export default function Home() {
                 </button>
               )
             )}
+            <div style={{ borderTop: "1px solid #ddd", marginTop: 18, paddingTop: 16 }}>
+              <div className="row">
+                <b>Customize Your Print</b>
+                <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={printEnabled}
+                    onChange={(e) => setPrintEnabled(e.target.checked)}
+                  />
+                  إضافة طباعة
+                </label>
+              </div>
+              {!printEnabled ? (
+                <p className="muted" style={{ fontSize: 12 }}>اختياري — تقدر تشتري المنتج من غير طباعة.</p>
+              ) : (
+                <>
+                  <p style={{ fontSize: 13, marginBottom: 7 }}>حجم الطباعة</p>
+                  <button className={"sizebtn " + (printSize === "small" ? "selected" : "")} onClick={() => setPrintSize("small")}>صغيرة</button>
+                  <button className={"sizebtn " + (printSize === "large" ? "selected" : "")} onClick={() => setPrintSize("large")}>كبيرة</button>
+                  <p style={{ fontSize: 13, marginBottom: 7 }}>مكان الطباعة</p>
+                  <button className={"sizebtn " + (printSides === "front" ? "selected" : "")} onClick={() => { setPrintSides("front"); setPrintPreviewSide("front"); }}>الوش فقط</button>
+                  <button className={"sizebtn " + (printSides === "front_back" ? "selected" : "")} onClick={() => setPrintSides("front_back")}>الوش والظهر</button>
+
+                  <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
+                    <label className="field">
+                      تصميم الوش (PNG أو JPG)
+                      <input type="file" accept="image/png,image/jpeg" onChange={(e) => handleDesignFile(e.target.files?.[0], "front")} />
+                    </label>
+                    {printSides === "front_back" && (
+                      <label className="field">
+                        تصميم الظهر (PNG أو JPG)
+                        <input type="file" accept="image/png,image/jpeg" onChange={(e) => handleDesignFile(e.target.files?.[0], "back")} />
+                      </label>
+                    )}
+                  </div>
+
+                  <p style={{ fontSize: 13, marginBottom: 7 }}>المعاينة — اسحب التصميم بإصبعك لتغيير مكانه</p>
+                  {printSides === "front_back" && (
+                    <div style={{ marginBottom: 9 }}>
+                      <button className={"sizebtn " + (printPreviewSide === "front" ? "selected" : "")} onClick={() => setPrintPreviewSide("front")}>معاينة الوش</button>
+                      <button className={"sizebtn " + (printPreviewSide === "back" ? "selected" : "")} onClick={() => setPrintPreviewSide("back")}>معاينة الظهر</button>
+                    </div>
+                  )}
+                  <div
+                    ref={stageRef}
+                    onPointerDown={(e) => {
+                      if ((e.target as HTMLElement).closest("[data-print-design]")) {
+                        draggingDesign.current = true;
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      }
+                    }}
+                    onPointerMove={moveDesignPointer}
+                    onPointerUp={() => { draggingDesign.current = false; }}
+                    onPointerCancel={() => { draggingDesign.current = false; }}
+                    style={{ position: "relative", width: "100%", maxWidth: 310, margin: "0 auto", aspectRatio: "3 / 4", background: "#eee", overflow: "hidden", touchAction: "none", borderRadius: 8 }}
+                  >
+                    {(printPreviewSide === "back" ? chosen.back_image_url : chosen.image_url) ? (
+                      <img
+                        src={(printPreviewSide === "back" ? chosen.back_image_url : chosen.image_url) || chosen.image_url || ""}
+                        alt="Garment preview"
+                        style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
+                      />
+                    ) : (
+                      <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: "#777", fontSize: 12 }}>صورة المنتج غير متاحة للمعاينة</div>
+                    )}
+                    {(printPreviewSide === "front" ? frontDesignPreview : backDesignPreview) && (
+                      <img
+                        data-print-design
+                        src={printPreviewSide === "front" ? frontDesignPreview : backDesignPreview}
+                        alt="Your print design"
+                        draggable={false}
+                        style={{
+                          position: "absolute",
+                          left: `${(printPreviewSide === "front" ? frontPosition : backPosition).x}%`,
+                          top: `${(printPreviewSide === "front" ? frontPosition : backPosition).y}%`,
+                          width: `${printSize === "small" ? 22 : 36}%`,
+                          maxHeight: "55%",
+                          objectFit: "contain",
+                          transform: `translate(-50%, -50%) scale(${(printPreviewSide === "front" ? frontPosition : backPosition).scale})`,
+                          cursor: "move",
+                          touchAction: "none",
+                          userSelect: "none",
+                        }}
+                      />
+                    )}
+                  </div>
+                  <label className="field" style={{ marginTop: 12 }}>
+                    تكبير / تصغير التصميم
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.05"
+                      value={(printPreviewSide === "front" ? frontPosition : backPosition).scale}
+                      onChange={(e) => {
+                        const scale = Number(e.target.value);
+                        if (printPreviewSide === "front") setFrontPosition((p) => ({ ...p, scale }));
+                        else setBackPosition((p) => ({ ...p, scale }));
+                      }}
+                    />
+                  </label>
+                  <div className="notice" style={{ marginTop: 10 }}>
+                    سعر المنتج: EGP {Number(chosen.price)}<br />
+                    سعر الطباعة: EGP {currentPrintPrice}<br />
+                    <b>الإجمالي: EGP {Number(chosen.price) + currentPrintPrice}</b>
+                  </div>
+                  <p className="muted" style={{ fontSize: 11 }}>المعاينة تقريبية لتوضيح مكان التصميم وحجمه، وليست ضمانًا لمقاس الطباعة الفعلي على القماش.</p>
+                </>
+              )}
+            </div>
             <button
               className="btn"
               style={{ width: "100%", marginTop: 20 }}
               onClick={add}
+              disabled={busy}
             >
-              ADD TO BAG
+              {busy ? "UPLOADING DESIGN..." : "ADD TO BAG"}
             </button>
           </div>
         </div>
@@ -418,6 +673,11 @@ export default function Home() {
                       <div className="muted">
                         {x.size} / {x.color} · Qty {x.qty}
                       </div>
+                      {x.print_enabled && (
+                        <div className="muted" style={{ fontSize: 11 }}>
+                          طباعة {x.print_size === "small" ? "صغيرة" : "كبيرة"} · {x.print_sides === "front_back" ? "وش وظهر" : "وش فقط"} · EGP {x.print_price}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <b>EGP {x.price * x.qty}</b>
