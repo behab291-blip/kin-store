@@ -671,6 +671,34 @@ export default function Home() {
                     )}
                   </div>
 
+                  <div className="print-garment-views">
+                    <button
+                      type="button"
+                      className={"print-garment-card " + (printPreviewSide === "front" ? "active" : "")}
+                      onClick={() => setPrintPreviewSide("front")}
+                    >
+                      <span>صورة الوش</span>
+                      {chosen.image_url ? (
+                        <img src={chosen.image_url} alt={`${chosen.name} front`} />
+                      ) : (
+                        <small>صورة الوش غير مضافة</small>
+                      )}
+                      <small>اضغط لتعديل تصميم الوش</small>
+                    </button>
+                    <button
+                      type="button"
+                      className={"print-garment-card " + (printPreviewSide === "back" ? "active" : "")}
+                      onClick={() => setPrintPreviewSide("back")}
+                    >
+                      <span>صورة الظهر</span>
+                      {chosen.back_image_url ? (
+                        <img src={chosen.back_image_url} alt={`${chosen.name} back`} />
+                      ) : (
+                        <small>صورة الظهر غير مضافة لهذا المنتج</small>
+                      )}
+                      <small>اضغط لمعاينة الظهر</small>
+                    </button>
+                  </div>
                   <p style={{ fontSize: 13, marginBottom: 7 }}>المعاينة — اسحب التصميم بإصبعك لتغيير مكانه</p>
                   {printSides === "front_back" && (
                     <div style={{ marginBottom: 9 }}>
@@ -693,12 +721,16 @@ export default function Home() {
                   >
                     {(printPreviewSide === "back" ? chosen.back_image_url : chosen.image_url) ? (
                       <img
-                        src={(printPreviewSide === "back" ? chosen.back_image_url : chosen.image_url) || chosen.image_url || ""}
-                        alt="Garment preview"
+                        src={(printPreviewSide === "back" ? chosen.back_image_url : chosen.image_url) as string}
+                        alt={printPreviewSide === "back" ? "Garment back preview" : "Garment front preview"}
                         style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
                       />
                     ) : (
-                      <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: "#777", fontSize: 12 }}>صورة المنتج غير متاحة للمعاينة</div>
+                      <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: "#777", fontSize: 12, padding: 16, textAlign: "center" }}>
+                        {printPreviewSide === "back"
+                          ? "صورة الظهر غير مضافة لهذا المنتج. أضفها من لوحة الإدارة لمعاينة الطباعة على الظهر."
+                          : "صورة الوش غير متاحة للمعاينة"}
+                      </div>
                     )}
                     {(printPreviewSide === "front" ? frontDesignPreview : backDesignPreview) && (
                       <img
@@ -955,6 +987,12 @@ export default function Home() {
         .color-dot { width:34px; height:34px; display:block; border-radius:50%; border:1px solid rgba(0,0,0,.16); box-shadow:inset 0 0 0 2px rgba(255,255,255,.65); transition:transform .18s ease, box-shadow .18s ease; }
         .color-choice.is-selected .color-dot { transform:scale(1.08); box-shadow:0 0 0 2px #fff,0 0 0 4px #171717; }
                 .print-panel { border-top:1px solid #e9e9e9; }
+        .print-garment-views { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:14px 0 18px; }
+        .print-garment-card { min-width:0; display:flex; flex-direction:column; align-items:center; gap:7px; padding:10px; border:1px solid #e3e3e3; border-radius:12px; background:#fafafa; color:#222; cursor:pointer; text-align:center; }
+        .print-garment-card.active { border:2px solid #171717; padding:9px; background:#fff; }
+        .print-garment-card > span { font-size:12px; font-weight:900; }
+        .print-garment-card img { display:block; width:100%; aspect-ratio:3 / 4; object-fit:contain; border-radius:7px; background:#f0f0ee; }
+        .print-garment-card small { font-size:10px; line-height:1.5; color:#777; }
         .print-panel > .row b { font-size:15px; letter-spacing:-.2px; }
         .print-panel .field { display:grid; gap:8px; font-size:12px; font-weight:700; }
         .print-panel input[type="file"] { width:100%; padding:12px; border:1px dashed #cfcfcf; border-radius:11px; background:#fafafa; font-size:11px; }
@@ -965,6 +1003,9 @@ export default function Home() {
           .product-modal-head h2 { font-size:22px; }
           .product-gallery > div:first-child { max-width:100% !important; aspect-ratio: .92 !important; }
           .color-options { gap:12px 13px; }
+          .print-garment-views { grid-template-columns:1fr 1fr; gap:7px; }
+          .print-garment-card { padding:7px; }
+          .print-garment-card.active { padding:6px; }
         }
       `}</style>
     </main>
