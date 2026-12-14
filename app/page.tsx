@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,6 +17,8 @@ type Product = {
   stock: number;
   active: boolean;
 };
+
+type PrintSide = "front" | "back" | "front_back";
 
 function getColorHex(color: string) {
   const key = color.trim().toLowerCase();
@@ -55,8 +56,8 @@ export default function Home() {
   });
   const [printEnabled, setPrintEnabled] = useState(false);
   const [printSize, setPrintSize] = useState("small");
-  const [printSides, setPrintSides] = useState("front");
-  const [printPreviewSide, setPrintPreviewSide] = useState("front");
+  const [printSides, setPrintSides] = useState<PrintSide>("front");
+  const [printPreviewSide, setPrintPreviewSide] = useState<"front" | "back">("front");
   const [frontDesignFile, setFrontDesignFile] = useState<File | null>(null);
   const [backDesignFile, setBackDesignFile] = useState<File | null>(null);
   const [frontDesignPreview, setFrontDesignPreview] = useState("");
@@ -110,6 +111,7 @@ export default function Home() {
 
   const subtotal = cart.reduce((s, x) => s + x.price * x.qty, 0);
 
+  // Shipping calculation intentionally kept unchanged.
   const shippingFee =
     governorate === "القاهرة" || governorate === "الجيزة"
       ? 65
@@ -119,21 +121,29 @@ export default function Home() {
 
   const total = subtotal + shippingFee;
 
+  // Product gallery contains the front image and additional gallery images only.
+  // The back image is shown separately in the print customization section.
   const chosenImages = chosen
-    ? [chosen.image_url, chosen.back_image_url, ...(chosen.gallery_images || [])].filter(
+    ? [chosen.image_url, ...(chosen.gallery_images || [])].filter(
         (image): image is string => Boolean(image)
       )
     : [];
 
   const currentPrintPrice = !printEnabled
     ? 0
-    : printSides === "front"
+    : printSides === "front_back"
       ? printSize === "small"
-        ? printPricing.small_front
-        : printPricing.large_front
-      : printSize === "small"
         ? printPricing.small_front_back
-        : printPricing.large_front_back;
+        : printPricing.large_front_back
+      : printSize === "small"
+        ? printPricing.small_front
+        : printPricing.large_front;
+
+  function selectPrintSides(sides: PrintSide) {
+    setPrintSides(sides);
+    if (sides === "front") setPrintPreviewSide("front");
+    if (sides === "back") setPrintPreviewSide("back");
+  }
 
   async function uploadCustomerDesign(file: File, prefix: string) {
     const ext = file.name.split(".").pop()?.toLowerCase() || "png";
@@ -149,12 +159,21 @@ export default function Home() {
 
   async function add() {
     if (!chosen || busy) return;
-    if (printEnabled && !frontDesignFile) {
+
+    if (printEnabled && (printSides === "front" || printSides === "front_back") && !frontDesignFile) {
       setNotice("ارفع تصميم الوش الأول");
       return;
     }
-    if (printEnabled && printSides === "front_back" && !backDesignFile) {
-      setNotice("ارفع تصميم الظهر كمان");
+    if (printEnabled && (printSides === "back" || printSides === "front_back") && !backDesignFile) {
+      setNotice("ارفع تصميم الظهر الأول");
+      return;
+    }
+    if (printEnabled && printSides === "back" && !chosen.back_image_url) {
+      setNotice("صورة الظهر غير مضافة لهذا المنتج. لا يمكن معاينة الطباعة على الظهر.");
+      return;
+    }
+    if (printEnabled && printSides === "front_back" && !chosen.back_image_url) {
+      setNotice("صورة الظهر غير مضافة لهذا المنتج. أضفها من لوحة الإدارة أولاً.");
       return;
     }
 
@@ -162,10 +181,11 @@ export default function Home() {
     try {
       let frontDesignPath: string | null = null;
       let backDesignPath: string | null = null;
-      if (printEnabled && frontDesignFile) {
+
+      if (printEnabled && (printSides === "front" || printSides === "front_back") && frontDesignFile) {
         frontDesignPath = await uploadCustomerDesign(frontDesignFile, "front");
       }
-      if (printEnabled && printSides === "front_back" && backDesignFile) {
+      if (printEnabled && (printSides === "back" || printSides === "front_back") && backDesignFile) {
         backDesignPath = await uploadCustomerDesign(backDesignFile, "back");
       }
 
@@ -184,11 +204,10 @@ export default function Home() {
         price: Number(chosen.price) + printPrice,
         front_design_path: frontDesignPath,
         back_design_path: backDesignPath,
-        front_position: printEnabled ? frontPosition : null,
-        back_position: printEnabled && printSides === "front_back" ? backPosition : null,
+        front_position: printEnabled && (printSides === "front" || printSides === "front_back") ? frontPosition : null,
+        back_position: printEnabled && (printSides === "back" || printSides === "front_back") ? backPosition : null,
       };
 
-      // Each customized item stays separate so its uploaded artwork and placement are preserved.
       setCart((c) => [...c, item]);
       setChosen(null);
       setPrintEnabled(false);
@@ -212,7 +231,7 @@ export default function Home() {
 
   function handleDesignFile(file: File | undefined, side: "front" | "back") {
     if (!file) return;
-    if (! ["image/png", "image/jpeg"].includes(file.type)) {
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
       setNotice("ارفع صورة PNG أو JPG فقط");
       return;
     }
@@ -222,17 +241,19 @@ export default function Home() {
     }
     const preview = URL.createObjectURL(file);
     if (side === "front") {
+      if (frontDesignPreview) URL.revokeObjectURL(frontDesignPreview);
       setFrontDesignFile(file);
       setFrontDesignPreview(preview);
       setPrintPreviewSide("front");
     } else {
+      if (backDesignPreview) URL.revokeObjectURL(backDesignPreview);
       setBackDesignFile(file);
       setBackDesignPreview(preview);
       setPrintPreviewSide("back");
     }
   }
 
-  function moveDesignPointer(e: any) {
+  function moveDesignPointer(e: React.PointerEvent<HTMLDivElement>) {
     if (!draggingDesign.current || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
     const next = {
@@ -246,7 +267,7 @@ export default function Home() {
     }
   }
 
-  async function order(e: any) {
+  async function order(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!configured) {
@@ -270,7 +291,6 @@ export default function Home() {
         governorate,
         shipping_fee: shippingFee,
         notes: form.notes,
-
         items: cart.map((x) => ({
           product_id: x.id,
           name: x.name,
@@ -289,7 +309,6 @@ export default function Home() {
           front_position: x.front_position || null,
           back_position: x.back_position || null,
         })),
-
         total,
         payment_method: "cash_on_delivery",
         status: "new",
@@ -333,28 +352,12 @@ export default function Home() {
   return (
     <main>
       <header className="top">
-        <a
-          href="/"
-          className="brand"
-          style={{ textDecoration: "none", color: "inherit" }}
-        >
+        <a href="/" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
           KIN<span style={{ fontSize: 10, verticalAlign: "top" }}>®</span>
         </a>
         <nav className="nav">
-          <a
-            className="hide-mobile"
-            href="#shop"
-            style={{ color: "inherit", textDecoration: "none" }}
-          >
-            SHOP
-          </a>
-          <a
-            className="hide-mobile"
-            href="#about"
-            style={{ color: "inherit", textDecoration: "none" }}
-          >
-            ABOUT
-          </a>
+          <a className="hide-mobile" href="#shop" style={{ color: "inherit", textDecoration: "none" }}>SHOP</a>
+          <a className="hide-mobile" href="#about" style={{ color: "inherit", textDecoration: "none" }}>ABOUT</a>
           <button className="btn line" onClick={() => setDrawer(true)}>
             BAG ({cart.reduce((s, x) => s + x.qty, 0)})
           </button>
@@ -363,74 +366,34 @@ export default function Home() {
 
       <section className="hero">
         <div className="eyebrow">KIN / STREETWEAR — DROP 001</div>
-        <h1>
-          WEAR
-          <br />
-          YOUR
-          <br />
-          IDENTITY.
-        </h1>
-        <p>
-          Not just clothes. A statement. Discover the KIN collection and make
-          every day your own.
-        </p>
-        <a href="#shop">
-          <button className="btn light" style={{ marginTop: 18 }}>
-            SHOP THE DROP ↗
-          </button>
-        </a>
+        <h1>WEAR<br />YOUR<br />IDENTITY.</h1>
+        <p>Not just clothes. A statement. Discover the KIN collection and make every day your own.</p>
+        <a href="#shop"><button className="btn light" style={{ marginTop: 18 }}>SHOP THE DROP ↗</button></a>
       </section>
 
-      <div
-        style={{
-          padding: "17px 22px",
-          textAlign: "center",
-          fontSize: 11,
-          fontWeight: 800,
-          letterSpacing: 3,
-          borderBottom: "1px solid #ddd",
-        }}
-      >
+      <div style={{ padding: "17px 22px", textAlign: "center", fontSize: 11, fontWeight: 800, letterSpacing: 3, borderBottom: "1px solid #ddd" }}>
         BUILT TO STAND OUT　✳　MADE FOR YOUR EVERYDAY　✳　KIN STREETWEAR
       </div>
 
       <section className="section wrap" id="shop">
         <div className="sectionhead">
           <div>
-            <div className="eyebrow" style={{ color: "#777" }}>
-              THE COLLECTION
-            </div>
+            <div className="eyebrow" style={{ color: "#777" }}>THE COLLECTION</div>
             <h2>SHOP ALL.</h2>
           </div>
           <span className="muted">{products.length} PRODUCTS</span>
         </div>
 
-        {!configured && (
-          <div className="notice">
-            Store preview: connect the database to load your products and
-            receive orders.
-          </div>
-        )}
+        {!configured && <div className="notice">Store preview: connect the database to load your products and receive orders.</div>}
 
         <div className="filters">
-          {[["all", "ALL"], ["hoodie", "HOODIES"], ["tee", "T-SHIRTS"]].map(
-            ([v, l]) => (
-              <button
-                key={v}
-                className={"chip " + (filter === v ? "active" : "")}
-                onClick={() => setFilter(v)}
-              >
-                {l}
-              </button>
-            )
-          )}
+          {[["all", "ALL"], ["hoodie", "HOODIES"], ["tee", "T-SHIRTS"]].map(([v, l]) => (
+            <button key={v} className={"chip " + (filter === v ? "active" : "")} onClick={() => setFilter(v)}>{l}</button>
+          ))}
         </div>
 
         {configured && products.length === 0 ? (
-          <div className="notice">
-            No products yet. Add your first product from the admin dashboard at{" "}
-            <b>/admin</b>.
-          </div>
+          <div className="notice">No products yet. Add your first product from the admin dashboard at <b>/admin</b>.</div>
         ) : null}
 
         <div className="grid">
@@ -450,31 +413,14 @@ export default function Home() {
               style={{ cursor: "pointer" }}
             >
               <div className="photo">
-                {p.image_url ? (
-                  <img src={p.image_url} alt={p.name} />
-                ) : (
-                  <div className="placeholder">KIN</div>
-                )}
+                {p.image_url ? <img src={p.image_url} alt={p.name} /> : <div className="placeholder">KIN</div>}
               </div>
               <div className="info">
                 <b>{p.name}</b>
-                <div className="muted">
-                  {p.category === "hoodie" ? "HOODIE" : "T-SHIRT"} ·{" "}
-                  {p.description || "KIN Streetwear"}
-                </div>
+                <div className="muted">{p.category === "hoodie" ? "HOODIE" : "T-SHIRT"} · {p.description || "KIN Streetwear"}</div>
                 <div className="row">
-                  <div className="price">
-                    EGP {Number(p.price).toLocaleString("en-EG")}
-                  </div>
-                  <button
-                    className="btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openProduct(p);
-                    }}
-                  >
-                    ADD +
-                  </button>
+                  <div className="price">EGP {Number(p.price).toLocaleString("en-EG")}</div>
+                  <button className="btn" onClick={(e) => { e.stopPropagation(); openProduct(p); }}>ADD +</button>
                 </div>
               </div>
             </article>
@@ -483,56 +429,27 @@ export default function Home() {
       </section>
 
       <section className="about" id="about">
-        <div className="eyebrow" style={{ color: "#777" }}>
-          THE KIN PHILOSOPHY
-        </div>
-        <h2>
-          LESS NOISE.
-          <br />
-          MORE IDENTITY.
-        </h2>
-        <p style={{ color: "#666", fontSize: 14 }}>
-          Designed to make a statement. Created to be worn your way.
-        </p>
+        <div className="eyebrow" style={{ color: "#777" }}>THE KIN PHILOSOPHY</div>
+        <h2>LESS NOISE.<br />MORE IDENTITY.</h2>
+        <p style={{ color: "#666", fontSize: 14 }}>Designed to make a statement. Created to be worn your way.</p>
       </section>
 
       <footer className="footer">
         <div className="brand">KIN®</div>
-        <p>
-          <small>FIND YOUR STYLE. MAKE IT YOURS.</small>
-        </p>
+        <p><small>FIND YOUR STYLE. MAKE IT YOURS.</small></p>
         <small>© {new Date().getFullYear()} KIN. ALL RIGHTS RESERVED.</small>
-        <div style={{ marginTop: 18 }}>
-          <a href="/admin" style={{ color: "#aaa", fontSize: 11 }}>
-            ADMIN LOGIN
-          </a>
-        </div>
+        <div style={{ marginTop: 18 }}><a href="/admin" style={{ color: "#aaa", fontSize: 11 }}>ADMIN LOGIN</a></div>
       </footer>
 
       {notice && (
-        <div
-          className="notice"
-          style={{
-            position: "fixed",
-            bottom: 15,
-            left: "50%",
-            transform: "translateX(-50%)",
-            background: "#171717",
-            color: "white",
-            zIndex: 20,
-          }}
-        >
+        <div className="notice" style={{ position: "fixed", bottom: 15, left: "50%", transform: "translateX(-50%)", background: "#171717", color: "white", zIndex: 20 }}>
           {notice}
         </div>
       )}
 
       {chosen && (
         <div className="overlay" onClick={() => setChosen(null)}>
-          <div
-            className="drawer product-drawer"
-            style={{ height: "auto", maxHeight: "94vh", margin: "auto" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="drawer product-drawer" style={{ height: "auto", maxHeight: "94vh", margin: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="product-modal-head">
               <div>
                 <div className="product-kicker">KIN / MADE TO BE YOURS</div>
@@ -542,111 +459,56 @@ export default function Home() {
             </div>
 
             <div className="product-gallery" style={{ marginTop: 12 }}>
-              <div
-                style={{
-                  width: "100%",
-                  maxWidth: 390,
-                  aspectRatio: "3 / 4",
-                  margin: "0 auto",
-                  background: "#f1f1f1",
-                  borderRadius: 16,
-                  overflow: "hidden",
-                  display: "grid",
-                  placeItems: "center",
-                }}
-              >
+              <div style={{ width: "100%", maxWidth: 390, aspectRatio: "3 / 4", margin: "0 auto", background: "#f1f1f1", borderRadius: 16, overflow: "hidden", display: "grid", placeItems: "center" }}>
                 {chosenImages.length > 0 ? (
-                  <img
-                    src={chosenImages[Math.min(productImageIndex, chosenImages.length - 1)]}
-                    alt={`${chosen.name} product view`}
-                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                  />
-                ) : (
-                  <div className="placeholder">KIN</div>
-                )}
+                  <img src={chosenImages[Math.min(productImageIndex, chosenImages.length - 1)]} alt={`${chosen.name} product view`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                ) : <div className="placeholder">KIN</div>}
               </div>
               {chosenImages.length > 1 && (
                 <div style={{ display: "flex", gap: 8, overflowX: "auto", marginTop: 10 }}>
                   {chosenImages.map((image, index) => (
-                    <button
-                      key={`${image}-${index}`}
-                      type="button"
-                      onClick={() => setProductImageIndex(index)}
-                      aria-label={`Show product image ${index + 1}`}
-                      style={{
-                        flex: "0 0 66px",
-                        width: 66,
-                        height: 78,
-                        padding: 3,
-                        border: productImageIndex === index ? "2px solid #171717" : "1px solid #ccc",
-                        borderRadius: 7,
-                        background: "white",
-                        overflow: "hidden",
-                      }}
-                    >
+                    <button key={`${image}-${index}`} type="button" onClick={() => setProductImageIndex(index)} aria-label={`Show product image ${index + 1}`} style={{ flex: "0 0 66px", width: 66, height: 78, padding: 3, border: productImageIndex === index ? "2px solid #171717" : "1px solid #ccc", borderRadius: 7, background: "white", overflow: "hidden" }}>
                       <img src={image} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     </button>
                   ))}
                 </div>
               )}
+              <p className="muted" style={{ fontSize: 10, marginTop: 7 }}>صور المعرض لا تشمل صورة الظهر المخصصة للطباعة.</p>
             </div>
 
             <div className="product-info" style={{ marginTop: 14 }}>
               <div className="row" style={{ alignItems: "baseline" }}>
                 <b className="product-price" style={{ fontSize: 20 }}>EGP {Number(chosen.price).toLocaleString("en-EG")}</b>
-                <span className="muted" style={{ fontSize: 12 }}>
-                  {chosen.category === "hoodie" ? "HOODIE" : "T-SHIRT"}
-                </span>
+                <span className="muted" style={{ fontSize: 12 }}>{chosen.category === "hoodie" ? "HOODIE" : "T-SHIRT"}</span>
               </div>
-              {chosen.description && (
-                <p style={{ fontSize: 13, lineHeight: 1.7, margin: "8px 0" }}>{chosen.description}</p>
-              )}
-              <p className="muted" style={{ fontSize: 12, margin: "6px 0 12px" }}>
-                {Number(chosen.stock) > 0 ? `متاح — ${chosen.stock} قطعة` : "يرجى التأكد من التوفر"}
-              </p>
+              {chosen.description && <p style={{ fontSize: 13, lineHeight: 1.7, margin: "8px 0" }}>{chosen.description}</p>}
+              <p className="muted" style={{ fontSize: 12, margin: "6px 0 12px" }}>{Number(chosen.stock) > 0 ? `متاح — ${chosen.stock} قطعة` : "يرجى التأكد من التوفر"}</p>
             </div>
+
             <div className="product-option-block">
-            <p className="option-title">CHOOSE SIZE <span>اختار المقاس</span></p>
-            {(chosen.sizes?.length ? chosen.sizes : ["S", "M", "L", "XL"]).map(
-              (s) => (
-                <button
-                  key={s}
-                  className={"sizebtn " + (size === s ? "selected" : "")}
-                  onClick={() => setSize(s)}
-                >
-                  {s}
-                </button>
-              )
-            )}
-            <p className="option-title color-title">COLOR <span>اللون المختار: {color}</span></p>
-            <div className="color-options">
-              {(chosen.colors?.length ? chosen.colors : ["Black", "White"]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={"color-choice " + (color === c ? "is-selected" : "")}
-                  onClick={() => setColor(c)}
-                  aria-label={c}
-                  aria-pressed={color === c}
-                  title={c}
-                >
-                  <span className="color-dot" style={{ background: getColorHex(c) }} />
-                </button>
+              <p className="option-title">CHOOSE SIZE <span>اختار المقاس</span></p>
+              {(chosen.sizes?.length ? chosen.sizes : ["S", "M", "L", "XL"]).map((s) => (
+                <button key={s} className={"sizebtn " + (size === s ? "selected" : "")} onClick={() => setSize(s)}>{s}</button>
               ))}
+              <p className="option-title color-title">COLOR <span>اللون المختار: {color}</span></p>
+              <div className="color-options">
+                {(chosen.colors?.length ? chosen.colors : ["Black", "White"]).map((c) => (
+                  <button key={c} type="button" className={"color-choice " + (color === c ? "is-selected" : "")} onClick={() => setColor(c)} aria-label={c} aria-pressed={color === c} title={c}>
+                    <span className="color-dot" style={{ background: getColorHex(c) }} />
+                  </button>
+                ))}
+              </div>
             </div>
-            </div>
+
             <div className="print-panel" style={{ marginTop: 18, paddingTop: 16 }}>
               <div className="row">
                 <b>Customize Your Print</b>
                 <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13 }}>
-                  <input
-                    type="checkbox"
-                    checked={printEnabled}
-                    onChange={(e) => setPrintEnabled(e.target.checked)}
-                  />
+                  <input type="checkbox" checked={printEnabled} onChange={(e) => setPrintEnabled(e.target.checked)} />
                   إضافة طباعة
                 </label>
               </div>
+
               {!printEnabled ? (
                 <p className="muted" style={{ fontSize: 12 }}>اختياري — تقدر تشتري المنتج من غير طباعة.</p>
               ) : (
@@ -654,58 +516,60 @@ export default function Home() {
                   <p style={{ fontSize: 13, marginBottom: 7 }}>حجم الطباعة</p>
                   <button className={"sizebtn " + (printSize === "small" ? "selected" : "")} onClick={() => setPrintSize("small")}>صغيرة</button>
                   <button className={"sizebtn " + (printSize === "large" ? "selected" : "")} onClick={() => setPrintSize("large")}>كبيرة</button>
-                  <p style={{ fontSize: 13, marginBottom: 7 }}>مكان الطباعة</p>
-                  <button className={"sizebtn " + (printSides === "front" ? "selected" : "")} onClick={() => { setPrintSides("front"); setPrintPreviewSide("front"); }}>الوش فقط</button>
-                  <button className={"sizebtn " + (printSides === "front_back" ? "selected" : "")} onClick={() => setPrintSides("front_back")}>الوش والظهر</button>
 
-                  <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-                    <label className="field">
-                      تصميم الوش (PNG أو JPG)
-                      <input type="file" accept="image/png,image/jpeg" onChange={(e) => handleDesignFile(e.target.files?.[0], "front")} />
-                    </label>
-                    {printSides === "front_back" && (
+                  <p style={{ fontSize: 13, margin: "12px 0 7px" }}>مكان الطباعة</p>
+                  <div className="print-side-options">
+                    <button type="button" className={"sizebtn " + (printSides === "front" ? "selected" : "")} onClick={() => selectPrintSides("front")}>الوش فقط</button>
+                    <button type="button" className={"sizebtn " + (printSides === "back" ? "selected" : "")} onClick={() => selectPrintSides("back")}>الظهر فقط</button>
+                    <button type="button" className={"sizebtn " + (printSides === "front_back" ? "selected" : "")} onClick={() => selectPrintSides("front_back")}>الوش والظهر</button>
+                  </div>
+
+                  <div className="print-upload-grid">
+                    {(printSides === "front" || printSides === "front_back") && (
+                      <label className="field">
+                        تصميم الوش (PNG أو JPG)
+                        <input type="file" accept="image/png,image/jpeg" onChange={(e) => handleDesignFile(e.target.files?.[0], "front")} />
+                        {frontDesignFile && <small>تم اختيار: {frontDesignFile.name}</small>}
+                      </label>
+                    )}
+                    {(printSides === "back" || printSides === "front_back") && (
                       <label className="field">
                         تصميم الظهر (PNG أو JPG)
                         <input type="file" accept="image/png,image/jpeg" onChange={(e) => handleDesignFile(e.target.files?.[0], "back")} />
+                        {backDesignFile && <small>تم اختيار: {backDesignFile.name}</small>}
                       </label>
                     )}
                   </div>
 
+                  <p style={{ fontSize: 13, fontWeight: 800, margin: "16px 0 8px" }}>صور المنتج المخصصة للطباعة</p>
                   <div className="print-garment-views">
-                    <button
-                      type="button"
-                      className={"print-garment-card " + (printPreviewSide === "front" ? "active" : "")}
-                      onClick={() => setPrintPreviewSide("front")}
-                    >
+                    <button type="button" className={"print-garment-card " + (printPreviewSide === "front" ? "active" : "")} onClick={() => setPrintPreviewSide("front")} disabled={printSides === "back"}>
                       <span>صورة الوش</span>
-                      {chosen.image_url ? (
-                        <img src={chosen.image_url} alt={`${chosen.name} front`} />
-                      ) : (
-                        <small>صورة الوش غير مضافة</small>
-                      )}
-                      <small>اضغط لتعديل تصميم الوش</small>
+                      {chosen.image_url ? <img src={chosen.image_url} alt={`${chosen.name} front`} /> : <small>صورة الوش غير مضافة</small>}
+                      <small>{printSides === "back" ? "غير مختار للطباعة" : "اضغط لمعاينة تصميم الوش"}</small>
                     </button>
-                    <button
-                      type="button"
-                      className={"print-garment-card " + (printPreviewSide === "back" ? "active" : "")}
-                      onClick={() => setPrintPreviewSide("back")}
-                    >
+                    <button type="button" className={"print-garment-card " + (printPreviewSide === "back" ? "active" : "")} onClick={() => setPrintPreviewSide("back")} disabled={printSides === "front"}>
                       <span>صورة الظهر</span>
-                      {chosen.back_image_url ? (
-                        <img src={chosen.back_image_url} alt={`${chosen.name} back`} />
-                      ) : (
-                        <small>صورة الظهر غير مضافة لهذا المنتج</small>
-                      )}
-                      <small>اضغط لمعاينة الظهر</small>
+                      {chosen.back_image_url ? <img src={chosen.back_image_url} alt={`${chosen.name} back`} /> : <small>صورة الظهر غير مضافة لهذا المنتج</small>}
+                      <small>{printSides === "front" ? "غير مختار للطباعة" : "اضغط لمعاينة تصميم الظهر"}</small>
                     </button>
                   </div>
-                  <p style={{ fontSize: 13, marginBottom: 7 }}>المعاينة — اسحب التصميم بإصبعك لتغيير مكانه</p>
-                  {printSides === "front_back" && (
+
+                  {printSides !== "front_back" && (
                     <div style={{ marginBottom: 9 }}>
-                      <button className={"sizebtn " + (printPreviewSide === "front" ? "selected" : "")} onClick={() => setPrintPreviewSide("front")}>معاينة الوش</button>
-                      <button className={"sizebtn " + (printPreviewSide === "back" ? "selected" : "")} onClick={() => setPrintPreviewSide("back")}>معاينة الظهر</button>
+                      <span className="muted" style={{ fontSize: 11 }}>
+                        {printSides === "front" ? "معاينة الوش فقط" : "معاينة الظهر فقط"}
+                      </span>
                     </div>
                   )}
+                  {printSides === "front_back" && (
+                    <div style={{ marginBottom: 9 }}>
+                      <button type="button" className={"sizebtn " + (printPreviewSide === "front" ? "selected" : "")} onClick={() => setPrintPreviewSide("front")}>معاينة الوش</button>
+                      <button type="button" className={"sizebtn " + (printPreviewSide === "back" ? "selected" : "")} onClick={() => setPrintPreviewSide("back")}>معاينة الظهر</button>
+                    </div>
+                  )}
+
+                  <p style={{ fontSize: 13, marginBottom: 7 }}>المعاينة — اسحب التصميم بإصبعك لتغيير مكانه</p>
                   <div
                     ref={stageRef}
                     onPointerDown={(e) => {
@@ -732,6 +596,7 @@ export default function Home() {
                           : "صورة الوش غير متاحة للمعاينة"}
                       </div>
                     )}
+
                     {(printPreviewSide === "front" ? frontDesignPreview : backDesignPreview) && (
                       <img
                         data-print-design
@@ -753,6 +618,7 @@ export default function Home() {
                       />
                     )}
                   </div>
+
                   <label className="field" style={{ marginTop: 12 }}>
                     تكبير / تصغير التصميم
                     <input
@@ -768,6 +634,7 @@ export default function Home() {
                       }}
                     />
                   </label>
+
                   <div className="notice" style={{ marginTop: 10 }}>
                     سعر المنتج: EGP {Number(chosen.price)}<br />
                     سعر الطباعة: EGP {currentPrintPrice}<br />
@@ -777,12 +644,8 @@ export default function Home() {
                 </>
               )}
             </div>
-            <button
-              className="btn"
-              style={{ width: "100%", marginTop: 20 }}
-              onClick={add}
-              disabled={busy}
-            >
+
+            <button className="btn" style={{ width: "100%", marginTop: 20 }} onClick={add} disabled={busy}>
               {busy ? "UPLOADING DESIGN..." : "ADD TO BAG"}
             </button>
           </div>
@@ -792,10 +655,7 @@ export default function Home() {
       {drawer && (
         <div className="overlay" onClick={() => setDrawer(false)}>
           <div className="drawer" onClick={(e) => e.stopPropagation()}>
-            <div className="row">
-              <h2>YOUR BAG</h2>
-              <button onClick={() => setDrawer(false)}>✕</button>
-            </div>
+            <div className="row"><h2>YOUR BAG</h2><button onClick={() => setDrawer(false)}>✕</button></div>
 
             {cart.length === 0 ? (
               <p className="muted">Your bag is empty.</p>
@@ -803,77 +663,38 @@ export default function Home() {
               cart.map((x, i) => (
                 <div className="cartline row" key={i}>
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    {x.image_url && (
-                      <img
-                        src={x.image_url}
-                        alt={x.name}
-                        style={{
-                          width: 58,
-                          height: 68,
-                          objectFit: "cover",
-                        }}
-                      />
-                    )}
+                    {x.image_url && <img src={x.image_url} alt={x.name} style={{ width: 58, height: 68, objectFit: "cover" }} />}
                     <div>
                       <b>{x.name}</b>
-                      <div className="muted">
-                        {x.size} / {x.color} · Qty {x.qty}
-                      </div>
+                      <div className="muted">{x.size} / {x.color} · Qty {x.qty}</div>
                       {x.print_enabled && (
                         <div className="muted" style={{ fontSize: 11 }}>
-                          طباعة {x.print_size === "small" ? "صغيرة" : "كبيرة"} · {x.print_sides === "front_back" ? "وش وظهر" : "وش فقط"} · EGP {x.print_price}
+                          طباعة {x.print_size === "small" ? "صغيرة" : "كبيرة"} · {x.print_sides === "front" ? "الوش فقط" : x.print_sides === "back" ? "الظهر فقط" : "الوش والظهر"} · EGP {x.print_price}
                         </div>
                       )}
                     </div>
                   </div>
                   <b>EGP {x.price * x.qty}</b>
-                  <button onClick={() => setCart((c) => c.filter((_, j) => j !== i))}>
-                    ×
-                  </button>
+                  <button onClick={() => setCart((c) => c.filter((_, j) => j !== i))}>×</button>
                 </div>
               ))
             )}
 
             {cart.length > 0 && (
               <>
-                <div
-                  className="row"
-                  style={{ marginTop: 25, fontWeight: 900 }}
-                >
-                  <span>PRODUCTS TOTAL</span>
-                  <span>EGP {subtotal}</span>
-                </div>
-                <div className="row" style={{ marginTop: 12 }}>
-                  <span>SHIPPING</span>
-                  <span>EGP {shippingFee}</span>
-                </div>
-                <div
-                  className="row"
-                  style={{ marginTop: 12, fontWeight: 900 }}
-                >
-                  <span>FINAL TOTAL</span>
-                  <span>EGP {total}</span>
-                </div>
-                <button
-                  className="btn"
-                  style={{ width: "100%", marginTop: 20 }}
-                  onClick={() => setCheckout(true)}
-                >
-                  CHECKOUT
-                </button>
+                <div className="row" style={{ marginTop: 25, fontWeight: 900 }}><span>PRODUCTS TOTAL</span><span>EGP {subtotal}</span></div>
+                <div className="row" style={{ marginTop: 12 }}><span>SHIPPING</span><span>EGP {shippingFee}</span></div>
+                <div className="row" style={{ marginTop: 12, fontWeight: 900 }}><span>FINAL TOTAL</span><span>EGP {total}</span></div>
+                <button className="btn" style={{ width: "100%", marginTop: 20 }} onClick={() => setCheckout(true)}>CHECKOUT</button>
               </>
             )}
 
             {checkout && (
               <form onSubmit={order} style={{ marginTop: 24 }}>
                 <h3>DELIVERY DETAILS</h3>
-
                 <label className="field" style={{ margin: "12px 0" }}>
                   المحافظة
-                  <select
-                    value={governorate}
-                    onChange={(e) => setGovernorate(e.target.value)}
-                  >
+                  <select value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
                     <option value="القاهرة">القاهرة</option>
                     <option value="الإسكندرية">الإسكندرية</option>
                     <option value="الجيزة">الجيزة</option>
@@ -913,46 +734,22 @@ export default function Home() {
                   <label className="field" style={{ margin: "12px 0" }} key={k}>
                     {l}
                     {k === "notes" ? (
-                      <textarea
-                        value={(form as any)[k]}
-                        onChange={(e) =>
-                          setForm({ ...form, [k]: e.target.value })
-                        }
-                      />
+                      <textarea value={(form as any)[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
                     ) : (
-                      <input
-                        required
-                        value={(form as any)[k]}
-                        onChange={(e) =>
-                          setForm({ ...form, [k]: e.target.value })
-                        }
-                      />
+                      <input required value={(form as any)[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
                     )}
                   </label>
                 ))}
 
                 <div className="notice">
-                  Shipping to {governorate}: EGP {shippingFee}
-                  <br />
-                  Products: EGP {subtotal}
-                  <br />
+                  Shipping to {governorate}: EGP {shippingFee}<br />
+                  Products: EGP {subtotal}<br />
                   Total including shipping: EGP {total}
                 </div>
-
-                <div className="notice">
-                  Payment method: Cash on delivery.
-                </div>
-
-                <button
-                  className="btn"
-                  disabled={busy}
-                  style={{ width: "100%" }}
-                >
-                  {busy ? "SENDING..." : "PLACE ORDER"}
-                </button>
+                <div className="notice">Payment method: Cash on delivery.</div>
+                <button className="btn" disabled={busy} style={{ width: "100%" }}>{busy ? "SENDING..." : "PLACE ORDER"}</button>
               </form>
             )}
-
             {done && <div className="notice">{done}</div>}
           </div>
         </div>
@@ -979,33 +776,37 @@ export default function Home() {
         .product-option-block { padding-top:15px; }
         .option-title { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px !important; font-weight:900; letter-spacing:1.3px; margin:0 0 12px !important; }
         .option-title span { color:#999; font-size:10px; letter-spacing:0; font-weight:500; }
-        .product-drawer .sizebtn { min-width:43px; height:42px; margin:0 7px 8px 0; border:1px solid #dedede; border-radius:9px; background:#fff; color:#222; font-size:13px; transition:all .18s ease; }
+        .product-drawer .sizebtn { min-width:43px; min-height:42px; padding:0 12px; margin:0 7px 8px 0; border:1px solid #dedede; border-radius:9px; background:#fff; color:#222; font-size:13px; transition:all .18s ease; }
         .product-drawer .sizebtn.selected { background:#171717; color:#fff; border-color:#171717; box-shadow:0 4px 12px rgba(0,0,0,.13); }
         .color-title { margin-top:13px !important; }
         .color-options { display:flex; flex-wrap:wrap; gap:13px 15px; padding:2px 0 8px; }
         .color-choice { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:4px; border:0; background:transparent; color:#444; cursor:pointer; }
         .color-dot { width:34px; height:34px; display:block; border-radius:50%; border:1px solid rgba(0,0,0,.16); box-shadow:inset 0 0 0 2px rgba(255,255,255,.65); transition:transform .18s ease, box-shadow .18s ease; }
         .color-choice.is-selected .color-dot { transform:scale(1.08); box-shadow:0 0 0 2px #fff,0 0 0 4px #171717; }
-                .print-panel { border-top:1px solid #e9e9e9; }
+        .print-panel { border-top:1px solid #e9e9e9; }
+        .print-side-options { display:flex; flex-wrap:wrap; gap:6px; }
+        .print-upload-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
         .print-garment-views { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:14px 0 18px; }
         .print-garment-card { min-width:0; display:flex; flex-direction:column; align-items:center; gap:7px; padding:10px; border:1px solid #e3e3e3; border-radius:12px; background:#fafafa; color:#222; cursor:pointer; text-align:center; }
         .print-garment-card.active { border:2px solid #171717; padding:9px; background:#fff; }
+        .print-garment-card:disabled { opacity:.55; cursor:not-allowed; }
         .print-garment-card > span { font-size:12px; font-weight:900; }
         .print-garment-card img { display:block; width:100%; aspect-ratio:3 / 4; object-fit:contain; border-radius:7px; background:#f0f0ee; }
         .print-garment-card small { font-size:10px; line-height:1.5; color:#777; }
         .print-panel > .row b { font-size:15px; letter-spacing:-.2px; }
-        .print-panel .field { display:grid; gap:8px; font-size:12px; font-weight:700; }
-        .print-panel input[type="file"] { width:100%; padding:12px; border:1px dashed #cfcfcf; border-radius:11px; background:#fafafa; font-size:11px; }
+        .print-panel .field { display:grid; gap:8px; font-size:12px; font-weight:700; min-width:0; }
+        .print-panel input[type="file"] { width:100%; min-width:0; padding:12px; border:1px dashed #cfcfcf; border-radius:11px; background:#fafafa; font-size:11px; }
         .print-panel input[type="range"] { accent-color:#171717; }
         .product-drawer .btn { min-height:48px; border-radius:11px; letter-spacing:1px; font-weight:800; }
         @media (max-width:600px) {
           .product-drawer { width:100% !important; max-height:96vh !important; padding:18px 17px calc(20px + env(safe-area-inset-bottom)) !important; border-radius:20px 20px 0 0 !important; }
           .product-modal-head h2 { font-size:22px; }
-          .product-gallery > div:first-child { max-width:100% !important; aspect-ratio: .92 !important; }
+          .product-gallery > div:first-child { max-width:100% !important; aspect-ratio:.92 !important; }
           .color-options { gap:12px 13px; }
           .print-garment-views { grid-template-columns:1fr 1fr; gap:7px; }
           .print-garment-card { padding:7px; }
           .print-garment-card.active { padding:6px; }
+          .print-upload-grid { grid-template-columns:1fr; }
         }
       `}</style>
     </main>
