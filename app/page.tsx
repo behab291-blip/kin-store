@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +13,9 @@ type Product = {
   image_url: string | null;
   back_image_url?: string | null;
   gallery_images?: string[] | null;
+  color_images?: Record<string, string> | null;
+  print_front_image_url?: string | null;
+  print_back_image_url?: string | null;
   colors: string[];
   sizes: string[];
   stock: number;
@@ -19,7 +23,6 @@ type Product = {
 };
 
 type PrintSide = "front" | "back" | "front_back";
-
 
 function getColorHex(color: string) {
   const key = color.trim().toLowerCase();
@@ -38,7 +41,6 @@ function getColorHex(color: string) {
   };
   return colors[key] || "#b8b8b8";
 }
-
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -126,13 +128,19 @@ export default function Home() {
 
   const total = subtotal + shippingFee;
 
-  // Product gallery contains the front image and additional gallery images only.
-  // The back image is shown separately in the print customization section.
+  // The selected color image becomes the first product gallery image.
+  const selectedColorImage =
+    chosen?.color_images?.[color] || chosen?.image_url || null;
+
   const chosenImages = chosen
-    ? [chosen.image_url, ...(chosen.gallery_images || [])].filter(
-        (image): image is string => Boolean(image)
-      )
+    ? [
+        selectedColorImage,
+        ...(chosen.gallery_images || []),
+      ].filter((image): image is string => Boolean(image))
     : [];
+
+  const printFrontImage = chosen?.print_front_image_url || null;
+  const printBackImage = chosen?.print_back_image_url || null;
 
   const currentPrintPrice = !printEnabled
     ? 0
@@ -169,20 +177,24 @@ export default function Home() {
       setNotice("ارفع تصميم الوش الأول");
       return;
     }
+
     if (printEnabled && (printSides === "back" || printSides === "front_back") && !backDesignFile) {
       setNotice("ارفع تصميم الظهر الأول");
       return;
     }
-    if (printEnabled && printSides === "back" && !chosen.back_image_url) {
-      setNotice("صورة الظهر غير مضافة لهذا المنتج. لا يمكن معاينة الطباعة على الظهر.");
+
+    if (printEnabled && (printSides === "front" || printSides === "front_back") && !printFrontImage) {
+      setNotice("صورة معاينة طباعة الوش غير مضافة لهذا المنتج. أضفها من لوحة الإدارة أولاً.");
       return;
     }
-    if (printEnabled && printSides === "front_back" && !chosen.back_image_url) {
-      setNotice("صورة الظهر غير مضافة لهذا المنتج. أضفها من لوحة الإدارة أولاً.");
+
+    if (printEnabled && (printSides === "back" || printSides === "front_back") && !printBackImage) {
+      setNotice("صورة معاينة طباعة الظهر غير مضافة لهذا المنتج. أضفها من لوحة الإدارة أولاً.");
       return;
     }
 
     setBusy(true);
+
     try {
       let frontDesignPath: string | null = null;
       let backDesignPath: string | null = null;
@@ -190,14 +202,16 @@ export default function Home() {
       if (printEnabled && (printSides === "front" || printSides === "front_back") && frontDesignFile) {
         frontDesignPath = await uploadCustomerDesign(frontDesignFile, "front");
       }
+
       if (printEnabled && (printSides === "back" || printSides === "front_back") && backDesignFile) {
         backDesignPath = await uploadCustomerDesign(backDesignFile, "back");
       }
 
       const printPrice = currentPrintPrice;
+
       const item = {
         ...chosen,
-        image_url: chosen.image_url || null,
+        image_url: selectedColorImage,
         size,
         color,
         qty: 1,
@@ -236,15 +250,19 @@ export default function Home() {
 
   function handleDesignFile(file: File | undefined, side: "front" | "back") {
     if (!file) return;
+
     if (!["image/png", "image/jpeg"].includes(file.type)) {
       setNotice("ارفع صورة PNG أو JPG فقط");
       return;
     }
+
     if (file.size > 8 * 1024 * 1024) {
       setNotice("حجم الصورة لازم يكون أقل من 8 ميجابايت");
       return;
     }
+
     const preview = URL.createObjectURL(file);
+
     if (side === "front") {
       if (frontDesignPreview) URL.revokeObjectURL(frontDesignPreview);
       setFrontDesignFile(file);
@@ -260,11 +278,13 @@ export default function Home() {
 
   function moveDesignPointer(e: React.PointerEvent<HTMLDivElement>) {
     if (!draggingDesign.current || !stageRef.current) return;
+
     const rect = stageRef.current.getBoundingClientRect();
     const next = {
       x: Math.max(8, Math.min(92, ((e.clientX - rect.left) / rect.width) * 100)),
       y: Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100)),
     };
+
     if (printPreviewSide === "front") {
       setFrontPosition((p) => ({ ...p, ...next }));
     } else {
@@ -478,7 +498,7 @@ export default function Home() {
                   ))}
                 </div>
               )}
-              <p className="muted" style={{ fontSize: 10, marginTop: 7 }}>صور المعرض لا تشمل صورة الظهر المخصصة للطباعة.</p>
+              <p className="muted" style={{ fontSize: 10, marginTop: 7 }}>صور المعرض لا تشمل صور معاينة الطباعة.</p>
             </div>
 
             <div className="product-info" style={{ marginTop: 14 }}>
@@ -495,14 +515,31 @@ export default function Home() {
               {(chosen.sizes?.length ? chosen.sizes : ["S", "M", "L", "XL"]).map((s) => (
                 <button key={s} className={"sizebtn " + (size === s ? "selected" : "")} onClick={() => setSize(s)}>{s}</button>
               ))}
+
               <p className="option-title color-title">COLOR <span>اللون المختار: {color}</span></p>
               <div className="color-options">
                 {(chosen.colors?.length ? chosen.colors : ["Black", "White"]).map((c) => (
-                  <button key={c} type="button" className={"color-choice " + (color === c ? "is-selected" : "")} onClick={() => setColor(c)} aria-label={c} aria-pressed={color === c} title={c}>
+                  <button
+                    key={c}
+                    type="button"
+                    className={"color-choice " + (color === c ? "is-selected" : "")}
+                    onClick={() => {
+                      setColor(c);
+                      setProductImageIndex(0);
+                    }}
+                    aria-label={c}
+                    aria-pressed={color === c}
+                    title={c}
+                  >
                     <span className="color-dot" style={{ background: getColorHex(c) }} />
                   </button>
                 ))}
               </div>
+              {chosen.color_images?.[color] && (
+                <p className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                  صورة اللون المختار: {color}
+                </p>
+              )}
             </div>
 
             <div className="print-panel" style={{ marginTop: 18, paddingTop: 16 }}>
@@ -550,12 +587,13 @@ export default function Home() {
                   <div className="print-garment-views">
                     <button type="button" className={"print-garment-card " + (printPreviewSide === "front" ? "active" : "")} onClick={() => setPrintPreviewSide("front")} disabled={printSides === "back"}>
                       <span>صورة الوش</span>
-                      {chosen.image_url ? <img src={chosen.image_url} alt={`${chosen.name} front`} /> : <small>صورة الوش غير مضافة</small>}
+                      {printFrontImage ? <img src={printFrontImage} alt={`${chosen.name} print front`} /> : <small>صورة معاينة الوش غير مضافة</small>}
                       <small>{printSides === "back" ? "غير مختار للطباعة" : "اضغط لمعاينة تصميم الوش"}</small>
                     </button>
+
                     <button type="button" className={"print-garment-card " + (printPreviewSide === "back" ? "active" : "")} onClick={() => setPrintPreviewSide("back")} disabled={printSides === "front"}>
                       <span>صورة الظهر</span>
-                      {chosen.back_image_url ? <img src={chosen.back_image_url} alt={`${chosen.name} back`} /> : <small>صورة الظهر غير مضافة لهذا المنتج</small>}
+                      {printBackImage ? <img src={printBackImage} alt={`${chosen.name} print back`} /> : <small>صورة معاينة الظهر غير مضافة</small>}
                       <small>{printSides === "front" ? "غير مختار للطباعة" : "اضغط لمعاينة تصميم الظهر"}</small>
                     </button>
                   </div>
@@ -567,6 +605,7 @@ export default function Home() {
                       </span>
                     </div>
                   )}
+
                   {printSides === "front_back" && (
                     <div style={{ marginBottom: 9 }}>
                       <button type="button" className={"sizebtn " + (printPreviewSide === "front" ? "selected" : "")} onClick={() => setPrintPreviewSide("front")}>معاينة الوش</button>
@@ -575,6 +614,7 @@ export default function Home() {
                   )}
 
                   <p style={{ fontSize: 13, marginBottom: 7 }}>المعاينة — اسحب التصميم بإصبعك لتغيير مكانه</p>
+
                   <div
                     ref={stageRef}
                     onPointerDown={(e) => {
@@ -588,17 +628,17 @@ export default function Home() {
                     onPointerCancel={() => { draggingDesign.current = false; }}
                     style={{ position: "relative", width: "100%", maxWidth: 310, margin: "0 auto", aspectRatio: "3 / 4", background: "#eee", overflow: "hidden", touchAction: "none", borderRadius: 8 }}
                   >
-                    {(printPreviewSide === "back" ? chosen.back_image_url : chosen.image_url) ? (
+                    {(printPreviewSide === "back" ? printBackImage : printFrontImage) ? (
                       <img
-                        src={(printPreviewSide === "back" ? chosen.back_image_url : chosen.image_url) as string}
-                        alt={printPreviewSide === "back" ? "Garment back preview" : "Garment front preview"}
+                        src={(printPreviewSide === "back" ? printBackImage : printFrontImage) as string}
+                        alt={printPreviewSide === "back" ? "Print back preview" : "Print front preview"}
                         style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
                       />
                     ) : (
                       <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: "#777", fontSize: 12, padding: 16, textAlign: "center" }}>
                         {printPreviewSide === "back"
-                          ? "صورة الظهر غير مضافة لهذا المنتج. أضفها من لوحة الإدارة لمعاينة الطباعة على الظهر."
-                          : "صورة الوش غير متاحة للمعاينة"}
+                          ? "صورة معاينة طباعة الظهر غير مضافة. أضفها من لوحة الإدارة."
+                          : "صورة معاينة طباعة الوش غير مضافة. أضفها من لوحة الإدارة."}
                       </div>
                     )}
 
@@ -645,6 +685,7 @@ export default function Home() {
                     سعر الطباعة: EGP {currentPrintPrice}<br />
                     <b>الإجمالي: EGP {Number(chosen.price) + currentPrintPrice}</b>
                   </div>
+
                   <p className="muted" style={{ fontSize: 11 }}>المعاينة تقريبية لتوضيح مكان التصميم وحجمه، وليست ضمانًا لمقاس الطباعة الفعلي على القماش.</p>
                 </>
               )}
