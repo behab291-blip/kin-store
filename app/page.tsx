@@ -20,6 +20,7 @@ type Product = {
 
 type PrintSide = "front" | "back" | "front_back";
 
+
 function getColorHex(color: string) {
   const key = color.trim().toLowerCase();
   const colors: Record<string, string> = {
@@ -28,11 +29,16 @@ function getColorHex(color: string) {
     red: "#c62828", blue: "#2457a6", lightblue: "#8bbce8", green: "#28734b",
     yellow: "#f2cf45", orange: "#e98232", pink: "#e7a4b5", purple: "#754b91",
     cream: "#f1e7d2", charcoal: "#414141", khaki: "#b5a477",
+    janzari: "#004C4C", "jan zary": "#004C4C", teal: "#004C4C",
     أسود: "#171717", أبيض: "#ffffff", ابيض: "#ffffff", بيج: "#d8c3a5", رمادي: "#8b8b8b",
     كحلي: "#172b4d", بني: "#70452f", زيتي: "#687044", نبيتي: "#721c35", أحمر: "#c62828",
     أزرق: "#2457a6", أخضر: "#28734b", أصفر: "#f2cf45", وردي: "#e7a4b5", موف: "#754b91",
+    جنزاري: "#004C4C", "جنزاري غامق": "#004C4C", "جنزاري متوسط": "#004C4C",
+    "جنزاري مائل للأزرق": "#004C4C",
   };
   return colors[key] || "#b8b8b8";
+}
+
 }
 
 export default function Home() {
