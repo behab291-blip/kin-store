@@ -39,7 +39,6 @@ function getColorHex(color: string) {
   return colors[key] || "#b8b8b8";
 }
 
-}
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
