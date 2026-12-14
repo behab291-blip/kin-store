@@ -13,8 +13,6 @@ export default function Admin() {
   const [tab, setTab] = useState("products");
   const [msg, setMsg] = useState("");
   const [edit, setEdit] = useState<any>(null);
-  const [upload, setUpload] = useState<File | null>(null);
-  const [backUpload, setBackUpload] = useState<File | null>(null);
   const [galleryUploads, setGalleryUploads] = useState<File[]>([]);
   const [colorUploads, setColorUploads] = useState<Record<string, File>>({});
   const [printFrontUpload, setPrintFrontUpload] = useState<File | null>(null);
@@ -125,33 +123,6 @@ export default function Admin() {
     setMsg("");
 
     try {
-      let image = edit.image_url || "";
-      let backImage = edit.back_image_url || "";
-      let printFrontImage = edit.print_front_image_url || "";
-      let printBackImage = edit.print_back_image_url || "";
-
-      if (upload) {
-        image = await uploadProductImage(upload, "front");
-      }
-
-      if (backUpload) {
-        backImage = await uploadProductImage(backUpload, "back");
-      }
-
-      if (printFrontUpload) {
-        printFrontImage = await uploadProductImage(
-          printFrontUpload,
-          "print-front"
-        );
-      }
-
-      if (printBackUpload) {
-        printBackImage = await uploadProductImage(
-          printBackUpload,
-          "print-back"
-        );
-      }
-
       const existingGallery = Array.isArray(edit.gallery_images)
         ? edit.gallery_images.filter((url: any) => typeof url === "string")
         : [];
@@ -193,17 +164,46 @@ export default function Admin() {
         }
       }
 
+      let printFrontImage = edit.print_front_image_url || "";
+      let printBackImage = edit.print_back_image_url || "";
+
+      if (printFrontUpload) {
+        printFrontImage = await uploadProductImage(
+          printFrontUpload,
+          "print-front"
+        );
+      }
+
+      if (printBackUpload) {
+        printBackImage = await uploadProductImage(
+          printBackUpload,
+          "print-back"
+        );
+      }
+
+      const firstColorImage =
+        validColors.map((color: string) => cleanedColorImages[color]).find(Boolean) || "";
+
       const payload = {
         name: edit.name,
         description: edit.description,
         price: Number(edit.price),
         category: edit.category,
-        image_url: image,
-        back_image_url: backImage,
+
+        // صورة المنتج الأساسية: أول صورة لون متاحة.
+        // نحتفظ بالصورة القديمة إذا لم توجد صور ألوان.
+        image_url: firstColorImage || edit.image_url || "",
+
+        // الاحتفاظ بالقيمة القديمة دون استخدامها كصورة طباعة.
+        back_image_url: edit.back_image_url || "",
+
         gallery_images: [...existingGallery, ...uploadedGallery],
         color_images: cleanedColorImages,
+
+        // صور الطباعة مستقلة تمامًا عن صور الألوان.
         print_front_image_url: printFrontImage,
         print_back_image_url: printBackImage,
+
         colors: validColors,
         sizes: edit.sizes
           .split(",")
@@ -223,13 +223,8 @@ export default function Admin() {
       }
 
       setEdit(null);
-      setUpload(null);
-      setBackUpload(null);
-      setGalleryUploads([]);
-      setColorUploads({});
-      setPrintFrontUpload(null);
-      setPrintBackUpload(null);
-      setMsg("Product saved successfully.");
+      resetUploads();
+      setMsg("تم حفظ المنتج والصور بنجاح.");
       await load();
     } catch (err: any) {
       setMsg("Error: " + (err?.message || String(err)));
@@ -259,8 +254,6 @@ export default function Admin() {
   }
 
   function resetUploads() {
-    setUpload(null);
-    setBackUpload(null);
     setGalleryUploads([]);
     setColorUploads({});
     setPrintFrontUpload(null);
@@ -412,140 +405,25 @@ export default function Admin() {
                     </select>
                   </label>
 
-                  <label className="field">
-                    صورة الوش (Front image)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) =>
-                        setUpload(e.target.files?.[0] || null)
-                      }
-                    />
-                    {edit.image_url && (
-                      <img
-                        src={edit.image_url}
-                        alt="Front"
-                        style={{
-                          width: 90,
-                          height: 110,
-                          objectFit: "cover",
-                          marginTop: 8,
-                        }}
-                      />
-                    )}
-                  </label>
-
-                  <label className="field">
-                    صورة الظهر (Back image)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) =>
-                        setBackUpload(e.target.files?.[0] || null)
-                      }
-                    />
-                    {edit.back_image_url && (
-                      <img
-                        src={edit.back_image_url}
-                        alt="Back"
-                        style={{
-                          width: 90,
-                          height: 110,
-                          objectFit: "cover",
-                          marginTop: 8,
-                        }}
-                      />
-                    )}
-                  </label>
-
-                  <label className="field full">
-                    صور إضافية للمنتج (يمكنك اختيار أكثر من صورة)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={(e) =>
-                        setGalleryUploads(Array.from(e.target.files || []))
-                      }
-                    />
-                    <small className="muted">
-                      الصور الإضافية الحالية:
-                    </small>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 10,
-                        marginTop: 10,
-                      }}
-                    >
-                      {(Array.isArray(edit.gallery_images)
-                        ? edit.gallery_images
-                        : []
-                      ).map((url: string, index: number) => (
-                        <div
-                          key={`${url}-${index}`}
-                          style={{ textAlign: "center" }}
-                        >
-                          <img
-                            src={url}
-                            alt={`Product gallery ${index + 1}`}
-                            style={{
-                              width: 75,
-                              height: 90,
-                              objectFit: "cover",
-                              borderRadius: 6,
-                              display: "block",
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="danger"
-                            style={{ marginTop: 4, fontSize: 12 }}
-                            onClick={() =>
-                              setEdit({
-                                ...edit,
-                                gallery_images: edit.gallery_images.filter(
-                                  (_: string, i: number) => i !== index
-                                ),
-                              })
-                            }
-                          >
-                            حذف
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    {galleryUploads.length > 0 && (
-                      <div className="muted" style={{ marginTop: 10 }}>
-                        الصور الجديدة المختارة:
-                        {galleryUploads.map((file, index) => (
-                          <div key={`${file.name}-${index}`}>
-                            {file.name}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </label>
-
                   <div className="field full">
-                    <h3>صور الألوان المتاحة</h3>
+                    <h3>1. صور المنتج حسب اللون</h3>
                     <p className="muted">
-                      اكتب الألوان في خانة Colors بالأعلى، ثم ارفع صورة لكل لون.
-                      الصورة هنا مرتبطة باسم اللون.
+                      اكتبي أسماء الألوان في خانة Colors بالأعلى، ثم ارفعي صورة
+                      مستقلة لكل لون. هذه الصور هي التي تظهر للعميل عند اختيار
+                      اللون في المتجر.
                     </p>
 
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(180px, 1fr))",
                         gap: 14,
                         marginTop: 12,
                       }}
                     >
                       {colorList.map((color: string) => {
-                        const currentImage =
-                          edit.color_images?.[color] || "";
+                        const currentImage = edit.color_images?.[color] || "";
 
                         return (
                           <div
@@ -629,22 +507,111 @@ export default function Admin() {
                   </div>
 
                   <div className="field full">
-                    <h3>صور معاينة الطباعة (Customization)</h3>
+                    <h3>صور إضافية للمنتج (اختياري)</h3>
                     <p className="muted">
-                      هذه الصور مخصصة لمعاينة التصميم فقط، وهي منفصلة عن صور
-                      المنتج وصور الألوان التي تظهر في المتجر.
+                      صور إضافية تظهر في معرض المنتج، وليست صور معاينة الطباعة.
+                    </p>
+
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={(e) =>
+                        setGalleryUploads(Array.from(e.target.files || []))
+                      }
+                    />
+
+                    <small className="muted">
+                      الصور الإضافية الحالية:
+                    </small>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 10,
+                        marginTop: 10,
+                      }}
+                    >
+                      {(Array.isArray(edit.gallery_images)
+                        ? edit.gallery_images
+                        : []
+                      ).map((url: string, index: number) => (
+                        <div
+                          key={`${url}-${index}`}
+                          style={{ textAlign: "center" }}
+                        >
+                          <img
+                            src={url}
+                            alt={`Product gallery ${index + 1}`}
+                            style={{
+                              width: 75,
+                              height: 90,
+                              objectFit: "cover",
+                              borderRadius: 6,
+                              display: "block",
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="danger"
+                            style={{ marginTop: 4, fontSize: 12 }}
+                            onClick={() =>
+                              setEdit({
+                                ...edit,
+                                gallery_images: edit.gallery_images.filter(
+                                  (_: string, i: number) => i !== index
+                                ),
+                              })
+                            }
+                          >
+                            حذف
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {galleryUploads.length > 0 && (
+                      <div className="muted" style={{ marginTop: 10 }}>
+                        الصور الجديدة المختارة:
+                        {galleryUploads.map((file, index) => (
+                          <div key={`${file.name}-${index}`}>
+                            {file.name}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="field full">
+                    <h3>2. صور معاينة الطباعة</h3>
+                    <p className="muted">
+                      هذه الصور مستقلة عن صور الألوان. العميل سيضع تصميمه فوق
+                      هذه الصور عند اختيار الطباعة.
                     </p>
 
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(200px, 1fr))",
                         gap: 16,
                         marginTop: 12,
                       }}
                     >
-                      <div>
+                      <div
+                        style={{
+                          border: "1px solid #ddd",
+                          borderRadius: 8,
+                          padding: 12,
+                        }}
+                      >
                         <b>صورة الوش للطباعة</b>
+                        <p className="muted">
+                          ارفعي صورة المنتج من الأمام لاستخدامها في معاينة
+                          التصميم.
+                        </p>
+
                         <input
                           type="file"
                           accept="image/*"
@@ -652,10 +619,11 @@ export default function Admin() {
                             setPrintFrontUpload(e.target.files?.[0] || null)
                           }
                         />
+
                         {edit.print_front_image_url && (
                           <img
                             src={edit.print_front_image_url}
-                            alt="Print front"
+                            alt="Print front preview"
                             style={{
                               width: "100%",
                               maxWidth: 180,
@@ -666,30 +634,44 @@ export default function Admin() {
                             }}
                           />
                         )}
+
                         {printFrontUpload && (
                           <small className="muted">
                             الصورة الجديدة: {printFrontUpload.name}
                           </small>
                         )}
-                        {edit.print_front_image_url && (
+
+                        {(edit.print_front_image_url || printFrontUpload) && (
                           <button
                             type="button"
                             className="danger"
                             style={{ display: "block", marginTop: 8 }}
-                            onClick={() =>
+                            onClick={() => {
                               setEdit({
                                 ...edit,
                                 print_front_image_url: "",
-                              })
-                            }
+                              });
+                              setPrintFrontUpload(null);
+                            }}
                           >
                             حذف صورة الوش للطباعة
                           </button>
                         )}
                       </div>
 
-                      <div>
+                      <div
+                        style={{
+                          border: "1px solid #ddd",
+                          borderRadius: 8,
+                          padding: 12,
+                        }}
+                      >
                         <b>صورة الظهر للطباعة</b>
+                        <p className="muted">
+                          ارفعي صورة المنتج من الخلف لاستخدامها في معاينة
+                          التصميم.
+                        </p>
+
                         <input
                           type="file"
                           accept="image/*"
@@ -697,10 +679,11 @@ export default function Admin() {
                             setPrintBackUpload(e.target.files?.[0] || null)
                           }
                         />
+
                         {edit.print_back_image_url && (
                           <img
                             src={edit.print_back_image_url}
-                            alt="Print back"
+                            alt="Print back preview"
                             style={{
                               width: "100%",
                               maxWidth: 180,
@@ -711,22 +694,25 @@ export default function Admin() {
                             }}
                           />
                         )}
+
                         {printBackUpload && (
                           <small className="muted">
                             الصورة الجديدة: {printBackUpload.name}
                           </small>
                         )}
-                        {edit.print_back_image_url && (
+
+                        {(edit.print_back_image_url || printBackUpload) && (
                           <button
                             type="button"
                             className="danger"
                             style={{ display: "block", marginTop: 8 }}
-                            onClick={() =>
+                            onClick={() => {
                               setEdit({
                                 ...edit,
                                 print_back_image_url: "",
-                              })
-                            }
+                              });
+                              setPrintBackUpload(null);
+                            }}
                           >
                             حذف صورة الظهر للطباعة
                           </button>
@@ -734,26 +720,6 @@ export default function Admin() {
                       </div>
                     </div>
                   </div>
-
-                  <label className="field full">
-                    رابط صورة الوش
-                    <input
-                      value={edit.image_url || ""}
-                      onChange={(e) =>
-                        setEdit({ ...edit, image_url: e.target.value })
-                      }
-                    />
-                  </label>
-
-                  <label className="field full">
-                    رابط صورة الظهر
-                    <input
-                      value={edit.back_image_url || ""}
-                      onChange={(e) =>
-                        setEdit({ ...edit, back_image_url: e.target.value })
-                      }
-                    />
-                  </label>
 
                   <label className="field">
                     <span>Visible in store</span>
@@ -808,13 +774,15 @@ export default function Admin() {
                                 : [],
                               color_images:
                                 p.color_images &&
-                                typeof p.color_images === "object"
+                                typeof p.color_images === "object" &&
+                                !Array.isArray(p.color_images)
                                   ? p.color_images
                                   : {},
                               print_front_image_url:
                                 p.print_front_image_url || "",
                               print_back_image_url:
                                 p.print_back_image_url || "",
+                              image_url: p.image_url || "",
                               price: String(p.price),
                               stock: String(p.stock),
                               colors: (p.colors || []).join(", "),
