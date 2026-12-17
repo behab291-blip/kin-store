@@ -4,6 +4,32 @@
 import { useEffect, useState } from "react";
 import { supabase, configured } from "../../lib/supabase";
 
+const COLOR_PRESETS = [
+  { name: "Black", label: "أسود / Black", hex: "#111111" },
+  { name: "White", label: "أبيض / White", hex: "#FFFFFF" },
+  { name: "Beige", label: "بيج / Beige", hex: "#D8C3A5" },
+  { name: "Cream", label: "كريمي / Cream", hex: "#FFFDD0" },
+  { name: "Gray", label: "رمادي / Gray", hex: "#808080" },
+  { name: "Light Gray", label: "رمادي فاتح / Light Gray", hex: "#D3D3D3" },
+  { name: "Charcoal", label: "فحمي / Charcoal", hex: "#36454F" },
+  { name: "Navy", label: "كحلي / Navy", hex: "#172554" },
+  { name: "Blue", label: "أزرق / Blue", hex: "#2563EB" },
+  { name: "Light Blue", label: "أزرق فاتح / Light Blue", hex: "#87CEEB" },
+  { name: "Janzari", label: "جنزاري / Janzari", hex: "#168C8C" },
+  { name: "Teal", label: "تركواز / Teal", hex: "#008080" },
+  { name: "Green", label: "أخضر / Green", hex: "#228B22" },
+  { name: "Olive", label: "زيتي / Olive", hex: "#808000" },
+  { name: "Brown", label: "بني / Brown", hex: "#8B5A2B" },
+  { name: "Camel", label: "جملي / Camel", hex: "#C19A6B" },
+  { name: "Burgundy", label: "نبيتي / Burgundy", hex: "#800020" },
+  { name: "Red", label: "أحمر / Red", hex: "#DC2626" },
+  { name: "Pink", label: "وردي / Pink", hex: "#FFC0CB" },
+  { name: "Light Pink", label: "وردي فاتح / Light Pink", hex: "#F4C2C2" },
+  { name: "Purple", label: "موف / Purple", hex: "#800080" },
+  { name: "Yellow", label: "أصفر / Yellow", hex: "#FACC15" },
+  { name: "Orange", label: "برتقالي / Orange", hex: "#F97316" },
+];
+
 export default function Admin() {
   const [session, setSession] = useState<any>(null);
   const [email, setEmail] = useState("");
@@ -24,6 +50,7 @@ export default function Admin() {
     description: "",
     price: "",
     category: "hoodie",
+    audience: "men",
     image_url: "",
     back_image_url: "",
     gallery_images: [],
@@ -189,6 +216,7 @@ export default function Admin() {
         description: edit.description,
         price: Number(edit.price),
         category: edit.category,
+        audience: edit.audience || "men",
 
         // صورة المنتج الأساسية: أول صورة لون متاحة.
         // نحتفظ بالصورة القديمة إذا لم توجد صور ألوان.
@@ -392,6 +420,40 @@ export default function Admin() {
                     </label>
                   ))}
 
+                  <div className="field full">
+                    <span>إضافة لون من القائمة / Add a standard color</span>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const selected = e.target.value;
+                        if (!selected) return;
+                        const current = edit.colors
+                          .split(",")
+                          .map((x: string) => x.trim())
+                          .filter(Boolean);
+                        if (!current.some((x: string) => x.toLowerCase() === selected.toLowerCase())) {
+                          setEdit({ ...edit, colors: [...current, selected].join(", ") });
+                        }
+                      }}
+                    >
+                      <option value="">اختاري لونًا لإضافته...</option>
+                      {COLOR_PRESETS.map((color) => (
+                        <option key={color.name} value={color.name}>
+                          {color.label}
+                        </option>
+                      ))}
+                    </select>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                      {COLOR_PRESETS.map((color) => (
+                        <span key={color.name} title={`${color.label} — ${color.hex}`} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11 }}>
+                          <span style={{ width: 15, height: 15, borderRadius: "50%", border: "1px solid #999", background: color.hex, display: "inline-block" }} />
+                          {color.name}
+                        </span>
+                      ))}
+                    </div>
+                    <small className="muted">يمكنكِ أيضًا كتابة أسماء ألوان أخرى يدويًا في خانة Colors.</small>
+                  </div>
+
                   <label className="field">
                     Category
                     <select
@@ -402,6 +464,20 @@ export default function Admin() {
                     >
                       <option value="hoodie">Hoodie</option>
                       <option value="tee">T-shirt</option>
+                    </select>
+                  </label>
+
+                  <label className="field">
+                    القسم / Audience
+                    <select
+                      value={edit.audience || "men"}
+                      onChange={(e) =>
+                        setEdit({ ...edit, audience: e.target.value })
+                      }
+                    >
+                      <option value="men">رجالي / Men</option>
+                      <option value="women">حريمي / Women</option>
+                      <option value="kids">أطفال / Kids</option>
                     </select>
                   </label>
 
@@ -748,6 +824,7 @@ export default function Admin() {
                 <thead>
                   <tr>
                     <th>PRODUCT</th>
+                    <th>القسم</th>
                     <th>PRICE</th>
                     <th>STOCK</th>
                     <th>STATUS</th>
@@ -759,6 +836,7 @@ export default function Admin() {
                   {products.map((p) => (
                     <tr key={p.id}>
                       <td>{p.name}</td>
+                      <td>{p.audience === "women" ? "حريمي" : p.audience === "kids" ? "أطفال" : "رجالي"}</td>
                       <td>EGP {p.price}</td>
                       <td>{p.stock}</td>
                       <td>{p.active ? "Visible" : "Hidden"}</td>
@@ -768,6 +846,7 @@ export default function Admin() {
                             resetUploads();
                             setEdit({
                               ...p,
+                              audience: p.audience || "men",
                               back_image_url: p.back_image_url || "",
                               gallery_images: Array.isArray(p.gallery_images)
                                 ? p.gallery_images
