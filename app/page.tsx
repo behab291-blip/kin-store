@@ -500,7 +500,7 @@ export default function Home() {
         <div style={{ margin: "14px 0" }}>
           <small>CONTACT US</small>
           <p style={{ margin: "7px 0" }}>
-            <a href="tel:01152893338" style={{ color: "inherit", textDecoration: "none", fontWeight: 700 }}>
+            <a href="https://wa.me/201152893338" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "none", fontWeight: 700 }}>
               01152893338
             </a>
           </p>
