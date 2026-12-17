@@ -400,26 +400,32 @@ export default function Home() {
         <nav className="nav">
           <div className="menu-wrap">
             <button
-              className="btn line"
+              className={`header-action menu-trigger ${menuOpen ? "is-active" : ""}`}
               type="button"
               aria-expanded={menuOpen}
               aria-haspopup="true"
               onClick={() => setMenuOpen((open) => !open)}
             >
-              MENU {menuOpen ? "−" : "☰"}
+              <span className="menu-trigger-icon">{menuOpen ? "×" : "☰"}</span>
+              <span>MENU</span>
             </button>
             {menuOpen && (
-              <div className="menu-dropdown">
-                <button type="button" onClick={() => { setAudience("all"); setFilter("all"); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}>HOME</button>
-                <button type="button" onClick={() => { setAudience("men"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}>MEN / رجالي</button>
-                <button type="button" onClick={() => { setAudience("women"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}>WOMEN / حريمي</button>
-                <button type="button" onClick={() => { setAudience("kids"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}>KIDS / أطفال</button>
-                <a href="#contact" onClick={() => setMenuOpen(false)}>CONTACT US</a>
-              </div>
+              <>
+                <button className="menu-dismiss" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+                <div className="menu-dropdown">
+                  <div className="menu-heading"><span>EXPLORE KIN</span><small>FIND YOUR STYLE</small></div>
+                  <button type="button" onClick={() => { setAudience("all"); setFilter("all"); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}><span>01</span> HOME <b>↗</b></button>
+                  <button type="button" onClick={() => { setAudience("men"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}><span>02</span> MEN / رجالي <b>↗</b></button>
+                  <button type="button" onClick={() => { setAudience("women"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}><span>03</span> WOMEN / حريمي <b>↗</b></button>
+                  <button type="button" onClick={() => { setAudience("kids"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}><span>04</span> KIDS / أطفال <b>↗</b></button>
+                  <a href="#contact" onClick={() => setMenuOpen(false)}><span>05</span> CONTACT US <b>↗</b></a>
+                  <div className="menu-foot">KIN® — STREETWEAR / DROP 001</div>
+                </div>
+              </>
             )}
           </div>
-          <button className="btn line" onClick={() => setDrawer(true)}>
-            BAG ({cart.reduce((s, x) => s + x.qty, 0)})
+          <button className="header-action bag-trigger" onClick={() => { setDrawer(true); setMenuOpen(false); }}>
+            <span>BAG</span><span className="bag-count">{cart.reduce((s, x) => s + x.qty, 0)}</span><span className="bag-icon">↗</span>
           </button>
         </nav>
       </header>
@@ -742,19 +748,23 @@ export default function Home() {
 
       {drawer && (
         <div className="overlay" onClick={() => setDrawer(false)}>
-          <div className="drawer" onClick={(e) => e.stopPropagation()}>
-            <div className="row"><h2>YOUR BAG</h2><button onClick={() => setDrawer(false)}>✕</button></div>
+          <div className="drawer bag-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="bag-header">
+              <div><span className="bag-kicker">KIN / YOUR SELECTION</span><h2>YOUR BAG <span>({cart.reduce((s, x) => s + x.qty, 0)})</span></h2></div>
+              <button className="bag-close" aria-label="Close bag" onClick={() => setDrawer(false)}>×</button>
+            </div>
 
             {cart.length === 0 ? (
-              <p className="muted">Your bag is empty.</p>
+              <div className="bag-empty"><div className="empty-bag-icon">◇</div><h3>YOUR BAG IS EMPTY</h3><p>Looks like you haven’t found your fit yet.</p><button className="btn" onClick={() => setDrawer(false)}>EXPLORE COLLECTION</button></div>
             ) : (
               cart.map((x, i) => (
-                <div className="cartline row" key={i}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    {x.image_url && <img src={x.image_url} alt={x.name} style={{ width: 58, height: 68, objectFit: "cover" }} />}
-                    <div>
+                <div className="cartline bag-item" key={i}>
+                  <div className="bag-item-main">
+                    {x.image_url && <img src={x.image_url} alt={x.name} />}
+                    <div className="bag-item-details">
                       <b>{x.name}</b>
-                      <div className="muted">{x.size} / {x.color} · Qty {x.qty}</div>
+                      <div className="muted">SIZE {x.size} <span>·</span> {x.color}</div>
+                      <div className="bag-qty">QTY: {x.qty}</div>
                       {x.print_enabled && (
                         <div className="muted" style={{ fontSize: 11 }}>
                           طباعة {x.print_size === "small" ? "صغيرة" : "كبيرة"} · {x.print_sides === "front" ? "الوش فقط" : x.print_sides === "back" ? "الظهر فقط" : "الوش والظهر"} · EGP {x.print_price}
@@ -762,8 +772,7 @@ export default function Home() {
                       )}
                     </div>
                   </div>
-                  <b>EGP {x.price * x.qty}</b>
-                  <button onClick={() => setCart((c) => c.filter((_, j) => j !== i))}>×</button>
+                  <div className="bag-item-side"><b>EGP {Number(x.price * x.qty).toLocaleString("en-EG")}</b><button aria-label="Remove item" onClick={() => setCart((c) => c.filter((_, j) => j !== i))}>REMOVE ×</button></div>
                 </div>
               ))
             )}
@@ -844,20 +853,48 @@ export default function Home() {
       )}
 
       <style jsx>{`
-        .menu-wrap { position:relative; }
-        .menu-dropdown {
-          position:absolute; top:calc(100% + 10px); right:0; z-index:30;
-          min-width:190px; display:flex; flex-direction:column; padding:8px;
-          background:#fff; color:#171717; border:1px solid #e7e7e7;
-          border-radius:12px; box-shadow:0 12px 35px rgba(0,0,0,.14);
-        }
-        .menu-dropdown button, .menu-dropdown a {
-          display:block; width:100%; padding:12px 13px; border:0;
-          background:transparent; color:inherit; text-align:left;
-          text-decoration:none; font:inherit; font-size:12px; font-weight:800;
-          cursor:pointer; border-radius:7px;
-        }
-        .menu-dropdown button:hover, .menu-dropdown a:hover { background:#f3f3f3; }
+        .nav { display:flex; align-items:center; gap:10px; }
+        .menu-wrap { position:relative; z-index:42; }
+        .header-action { min-height:42px; display:inline-flex; align-items:center; justify-content:center; gap:9px; padding:0 15px; border:1px solid #dededb; border-radius:3px; background:#fff; color:#171717; font:inherit; font-size:10px; font-weight:900; letter-spacing:1.5px; cursor:pointer; transition:background .2s,color .2s,border-color .2s; }
+        .header-action:hover, .header-action.is-active { background:#171717; color:#fff; border-color:#171717; }
+        .menu-trigger-icon { font-size:15px; line-height:1; }
+        .bag-trigger { background:#171717; color:#fff; border-color:#171717; }
+        .bag-trigger:hover { background:#3a3a3a; border-color:#3a3a3a; }
+        .bag-count { min-width:19px; height:19px; display:grid; place-items:center; padding:0 4px; border-radius:50%; background:#fff; color:#171717; font-size:9px; letter-spacing:0; }
+        .bag-icon { font-size:15px; }
+        .menu-dismiss { position:fixed; inset:0; z-index:-1; border:0; background:transparent; cursor:default; }
+        .menu-dropdown { position:absolute; top:calc(100% + 13px); right:0; z-index:45; width:min(320px, calc(100vw - 32px)); display:flex; flex-direction:column; padding:20px; background:#fff; color:#171717; border:1px solid #e8e8e5; box-shadow:0 22px 65px rgba(0,0,0,.18); animation:menuIn .18s ease-out; }
+        .menu-heading { display:flex; flex-direction:column; gap:5px; padding:2px 2px 17px; margin-bottom:7px; border-bottom:1px solid #e9e9e6; font-size:12px; font-weight:900; letter-spacing:2px; }
+        .menu-heading small, .menu-foot { color:#999; font-size:9px; font-weight:700; letter-spacing:1.5px; }
+        .menu-dropdown button, .menu-dropdown a { display:flex; align-items:center; gap:13px; width:100%; padding:14px 3px; border:0; border-bottom:1px solid #f0f0ee; background:transparent; color:inherit; text-align:left; text-decoration:none; font:inherit; font-size:12px; font-weight:900; letter-spacing:.7px; cursor:pointer; }
+        .menu-dropdown button > span, .menu-dropdown a > span { color:#aaa; font-size:9px; font-weight:600; }
+        .menu-dropdown button b, .menu-dropdown a b { margin-left:auto; font-size:14px; font-weight:400; }
+        .menu-dropdown button:hover, .menu-dropdown a:hover { padding-left:9px; background:#f7f7f5; }
+        .menu-foot { padding:17px 2px 0; }
+        @keyframes menuIn { from { opacity:0; transform:translateY(-7px); } to { opacity:1; transform:translateY(0); } }
+        .bag-drawer { width:min(100%, 510px) !important; height:100% !important; max-height:100dvh !important; margin:0 0 0 auto !important; padding:28px 25px calc(24px + env(safe-area-inset-bottom)) !important; background:#fff !important; color:#171717; border-radius:0 !important; box-shadow:-18px 0 60px rgba(0,0,0,.18); overflow-y:auto; }
+        .bag-header { display:flex; align-items:center; justify-content:space-between; padding-bottom:22px; border-bottom:1px solid #e9e9e6; }
+        .bag-kicker { color:#999; font-size:9px; font-weight:800; letter-spacing:2px; }
+        .bag-header h2 { margin:7px 0 0; font-size:26px; letter-spacing:-1px; }
+        .bag-header h2 span { color:#999; font-size:14px; font-weight:500; }
+        .bag-close { width:39px; height:39px; border:1px solid #e5e5e2; border-radius:50%; background:#fff; font-size:24px; cursor:pointer; }
+        .bag-empty { min-height:55vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+        .empty-bag-icon { width:70px; height:70px; display:grid; place-items:center; margin-bottom:20px; border:1px solid #e4e4e1; border-radius:50%; color:#777; font-size:35px; }
+        .bag-empty h3 { margin:0; font-size:15px; letter-spacing:1.5px; }
+        .bag-empty p { margin:9px 0 22px; color:#888; font-size:12px; }
+        .bag-empty .btn { min-height:46px; padding:0 22px; border-radius:2px; font-size:10px; letter-spacing:1px; }
+        .bag-item { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 0; border-bottom:1px solid #ededeb; }
+        .bag-item-main { display:flex; align-items:center; gap:14px; min-width:0; }
+        .bag-item-main > img { width:78px !important; height:94px !important; object-fit:cover !important; background:#f2f2ef; }
+        .bag-item-details { min-width:0; }
+        .bag-item-details > b { display:block; margin-bottom:7px; font-size:13px; }
+        .bag-item-details .muted { font-size:10px; letter-spacing:.5px; }
+        .bag-qty { margin-top:9px; color:#777; font-size:9px; font-weight:800; letter-spacing:1px; }
+        .bag-item-side { display:flex; flex-direction:column; align-items:flex-end; gap:15px; flex:0 0 auto; }
+        .bag-item-side > b { font-size:12px; white-space:nowrap; }
+        .bag-item-side button { padding:4px 0; border:0; background:transparent; color:#999; font-size:8px; font-weight:800; letter-spacing:1px; cursor:pointer; }
+        .bag-item-side button:hover { color:#171717; }
+        .bag-drawer .cartline { margin:0; }
         .product-drawer {
           width: min(100%, 560px) !important;
           padding: 22px !important;
@@ -901,6 +938,14 @@ export default function Home() {
         .print-panel input[type="range"] { accent-color:#171717; }
         .product-drawer .btn { min-height:48px; border-radius:11px; letter-spacing:1px; font-weight:800; }
         @media (max-width:600px) {
+          .header-action { min-height:39px; padding:0 11px; font-size:9px; }
+          .nav { gap:7px; }
+          .menu-dropdown { right:-4px; }
+          .bag-drawer { width:100% !important; padding:22px 18px calc(20px + env(safe-area-inset-bottom)) !important; }
+          .bag-header h2 { font-size:23px; }
+          .bag-item-main { gap:10px; }
+          .bag-item-main > img { width:67px !important; height:82px !important; }
+          .bag-item-side > b { font-size:11px; }
           .product-drawer { width:100% !important; max-height:96vh !important; padding:18px 17px calc(20px + env(safe-area-inset-bottom)) !important; border-radius:20px 20px 0 0 !important; }
           .product-modal-head h2 { font-size:22px; }
           .product-gallery > div:first-child { max-width:100% !important; aspect-ratio:.92 !important; }
