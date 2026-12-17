@@ -500,19 +500,49 @@ export default function Home() {
         <p style={{ color: "#666", fontSize: 14 }}>Designed to make a statement. Created to be worn your way.</p>
       </section>
 
-      <footer className="footer" id="contact">
-        <div className="brand">KIN®</div>
-        <p><small>FIND YOUR STYLE. MAKE IT YOURS.</small></p>
-        <div style={{ margin: "14px 0" }}>
-          <small>CONTACT US</small>
-          <p style={{ margin: "7px 0" }}>
-            <a href="https://wa.me/201152893338" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "none", fontWeight: 700 }}>
-              01152893338
-            </a>
-          </p>
-        </div>
-        <small>© {new Date().getFullYear()} KIN. ALL RIGHTS RESERVED.</small>
-      </footer>
+     <footer className="footer" id="contact">
+  <div className="brand">KIN®</div>
+  <p><small>FIND YOUR STYLE. MAKE IT YOURS.</small></p>
+
+  <div style={{ margin: "14px 0" }}>
+    <small>CONTACT US ON WHATSAPP</small>
+
+    <p style={{ margin: "10px 0 6px" }}>
+      <a
+        href="https://wa.me/201152893338"
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ color: "inherit", textDecoration: "none", fontWeight: 700 }}
+      >
+        01152893338
+      </a>
+    </p>
+
+    <p style={{ margin: "6px 0" }}>
+      <a
+        href="https://wa.me/201018765669"
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ color: "inherit", textDecoration: "none", fontWeight: 700 }}
+      >
+        01018765669
+      </a>
+    </p>
+  </div>
+
+  <div style={{ margin: "14px 0" }}>
+    <a
+      href="https://www.instagram.com/kinstore31/"
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{ color: "inherit", textDecoration: "none", fontWeight: 800, letterSpacing: 1 }}
+    >
+      INSTAGRAM @KINSTORE31 ↗
+    </a>
+  </div>
+
+  <small>© {new Date().getFullYear()} KIN. ALL RIGHTS RESERVED.</small>
+</footer>
 
       {notice && (
         <div className="notice" style={{ position: "fixed", bottom: 15, left: "50%", transform: "translateX(-50%)", background: "#171717", color: "white", zIndex: 20 }}>
