@@ -10,6 +10,7 @@ type Product = {
   description: string | null;
   price: number;
   category: string;
+  audience?: string;
   image_url: string | null;
   back_image_url?: string | null;
   gallery_images?: string[] | null;
@@ -45,6 +46,8 @@ function getColorHex(color: string) {
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [filter, setFilter] = useState("all");
+  const [audience, setAudience] = useState("all");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [cart, setCart] = useState<any[]>([]);
   const [drawer, setDrawer] = useState(false);
   const [chosen, setChosen] = useState<Product | null>(null);
@@ -112,9 +115,23 @@ export default function Home() {
   }, []);
 
   const shown = useMemo(
-    () => products.filter((p) => filter === "all" || p.category === filter),
-    [products, filter]
+    () =>
+      products.filter(
+        (p) =>
+          (audience === "all" || (p.audience || "men") === audience) &&
+          (filter === "all" || p.category === filter)
+      ),
+    [products, audience, filter]
   );
+
+  const collectionTitle =
+    audience === "men"
+      ? "MEN / رجالي"
+      : audience === "women"
+        ? "WOMEN / حريمي"
+        : audience === "kids"
+          ? "KIDS / أطفال"
+          : "SHOP ALL.";
 
   const subtotal = cart.reduce((s, x) => s + x.price * x.qty, 0);
 
@@ -381,8 +398,26 @@ export default function Home() {
           KIN<span style={{ fontSize: 10, verticalAlign: "top" }}>®</span>
         </a>
         <nav className="nav">
-          <a className="hide-mobile" href="#shop" style={{ color: "inherit", textDecoration: "none" }}>SHOP</a>
-          <a className="hide-mobile" href="#about" style={{ color: "inherit", textDecoration: "none" }}>ABOUT</a>
+          <div className="menu-wrap">
+            <button
+              className="btn line"
+              type="button"
+              aria-expanded={menuOpen}
+              aria-haspopup="true"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              MENU {menuOpen ? "−" : "☰"}
+            </button>
+            {menuOpen && (
+              <div className="menu-dropdown">
+                <button type="button" onClick={() => { setAudience("all"); setFilter("all"); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}>HOME</button>
+                <button type="button" onClick={() => { setAudience("men"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}>MEN / رجالي</button>
+                <button type="button" onClick={() => { setAudience("women"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}>WOMEN / حريمي</button>
+                <button type="button" onClick={() => { setAudience("kids"); setFilter("all"); setMenuOpen(false); document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" }); }}>KIDS / أطفال</button>
+                <a href="#contact" onClick={() => setMenuOpen(false)}>CONTACT US</a>
+              </div>
+            )}
+          </div>
           <button className="btn line" onClick={() => setDrawer(true)}>
             BAG ({cart.reduce((s, x) => s + x.qty, 0)})
           </button>
@@ -404,9 +439,9 @@ export default function Home() {
         <div className="sectionhead">
           <div>
             <div className="eyebrow" style={{ color: "#777" }}>THE COLLECTION</div>
-            <h2>SHOP ALL.</h2>
+            <h2>{collectionTitle}</h2>
           </div>
-          <span className="muted">{products.length} PRODUCTS</span>
+          <span className="muted">{shown.length} PRODUCTS</span>
         </div>
 
         {!configured && <div className="notice">Store preview: connect the database to load your products and receive orders.</div>}
@@ -417,8 +452,8 @@ export default function Home() {
           ))}
         </div>
 
-        {configured && products.length === 0 ? (
-          <div className="notice">No products yet. Add your first product from the admin dashboard at <b>/admin</b>.</div>
+        {configured && shown.length === 0 ? (
+          <div className="notice">لا توجد منتجات في هذا القسم حاليًا. تابعونا قريبًا.</div>
         ) : null}
 
         <div className="grid">
@@ -459,11 +494,18 @@ export default function Home() {
         <p style={{ color: "#666", fontSize: 14 }}>Designed to make a statement. Created to be worn your way.</p>
       </section>
 
-      <footer className="footer">
+      <footer className="footer" id="contact">
         <div className="brand">KIN®</div>
         <p><small>FIND YOUR STYLE. MAKE IT YOURS.</small></p>
+        <div style={{ margin: "14px 0" }}>
+          <small>CONTACT US</small>
+          <p style={{ margin: "7px 0" }}>
+            <a href="tel:01152893338" style={{ color: "inherit", textDecoration: "none", fontWeight: 700 }}>
+              01152893338
+            </a>
+          </p>
+        </div>
         <small>© {new Date().getFullYear()} KIN. ALL RIGHTS RESERVED.</small>
-        <div style={{ marginTop: 18 }}><a href="/admin" style={{ color: "#aaa", fontSize: 11 }}>ADMIN LOGIN</a></div>
       </footer>
 
       {notice && (
@@ -802,6 +844,20 @@ export default function Home() {
       )}
 
       <style jsx>{`
+        .menu-wrap { position:relative; }
+        .menu-dropdown {
+          position:absolute; top:calc(100% + 10px); right:0; z-index:30;
+          min-width:190px; display:flex; flex-direction:column; padding:8px;
+          background:#fff; color:#171717; border:1px solid #e7e7e7;
+          border-radius:12px; box-shadow:0 12px 35px rgba(0,0,0,.14);
+        }
+        .menu-dropdown button, .menu-dropdown a {
+          display:block; width:100%; padding:12px 13px; border:0;
+          background:transparent; color:inherit; text-align:left;
+          text-decoration:none; font:inherit; font-size:12px; font-weight:800;
+          cursor:pointer; border-radius:7px;
+        }
+        .menu-dropdown button:hover, .menu-dropdown a:hover { background:#f3f3f3; }
         .product-drawer {
           width: min(100%, 560px) !important;
           padding: 22px !important;
