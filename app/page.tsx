@@ -15,6 +15,7 @@ type Product = {
   back_image_url?: string | null;
   gallery_images?: string[] | null;
   color_images?: Record<string, string> | null;
+  color_print_images?: Record<string, { front?: string | null; back?: string | null }> | null;
   print_front_image_url?: string | null;
   print_back_image_url?: string | null;
   colors: string[];
@@ -156,8 +157,10 @@ export default function Home() {
       ].filter((image): image is string => Boolean(image))
     : [];
 
-  const printFrontImage = chosen?.print_front_image_url || null;
-  const printBackImage = chosen?.print_back_image_url || null;
+  // Prefer print mockups for the selected color; fall back to legacy product-wide mockups.
+  const selectedColorPrintImages = chosen?.color_print_images?.[color];
+  const printFrontImage = selectedColorPrintImages?.front || chosen?.print_front_image_url || null;
+  const printBackImage = selectedColorPrintImages?.back || chosen?.print_back_image_url || null;
 
   const currentPrintPrice = !printEnabled
     ? 0
