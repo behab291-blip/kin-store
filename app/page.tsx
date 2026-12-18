@@ -26,6 +26,12 @@ type Product = {
 
 type PrintSide = "front" | "back" | "front_back";
 
+function getColorLabel(color: string) {
+  const key = color.trim().toLowerCase();
+  if (key === "كريمي") return "أوف وايت";
+  return color;
+}
+
 function getColorHex(color: string) {
   const key = color.trim().toLowerCase();
   const colors: Record<string, string> = {
@@ -34,8 +40,10 @@ function getColorHex(color: string) {
     red: "#c62828", blue: "#2457a6", lightblue: "#8bbce8", green: "#28734b",
     yellow: "#f2cf45", orange: "#e98232", pink: "#e7a4b5", purple: "#754b91",
     cream: "#f1e7d2", charcoal: "#414141", khaki: "#b5a477",
+    "off white": "#f7f3e9", offwhite: "#f7f3e9",
     janzari: "#004C4C", "jan zary": "#004C4C", teal: "#004C4C",
     أسود: "#171717", أبيض: "#ffffff", ابيض: "#ffffff", بيج: "#d8c3a5", رمادي: "#8b8b8b",
+    كريمي: "#f7f3e9", "أوف وايت": "#f7f3e9", "اوف وايت": "#f7f3e9",
     كحلي: "#172b4d", بني: "#70452f", زيتي: "#687044", نبيتي: "#721c35", أحمر: "#c62828",
     أزرق: "#2457a6", أخضر: "#28734b", أصفر: "#f2cf45", وردي: "#e7a4b5", موف: "#754b91",
     جنزاري: "#004C4C", "جنزاري غامق": "#004C4C", "جنزاري متوسط": "#004C4C",
@@ -597,7 +605,7 @@ export default function Home() {
                 <button key={s} className={"sizebtn " + (size === s ? "selected" : "")} onClick={() => setSize(s)}>{s}</button>
               ))}
 
-              <p className="option-title color-title">COLOR <span>اللون المختار: {color}</span></p>
+              <p className="option-title color-title">COLOR <span>اللون المختار: {getColorLabel(color)}</span></p>
               <div className="color-options">
                 {(chosen.colors?.length ? chosen.colors : ["Black", "White"]).map((c) => (
                   <button
@@ -608,9 +616,9 @@ export default function Home() {
                       setColor(c);
                       setProductImageIndex(0);
                     }}
-                    aria-label={c}
+                    aria-label={getColorLabel(c)}
                     aria-pressed={color === c}
-                    title={c}
+                    title={getColorLabel(c)}
                   >
                     <span className="color-dot" style={{ background: getColorHex(c) }} />
                   </button>
@@ -796,7 +804,7 @@ export default function Home() {
                     {x.image_url && <img src={x.image_url} alt={x.name} />}
                     <div className="bag-item-details">
                       <b>{x.name}</b>
-                      <div className="muted">SIZE {x.size} <span>·</span> {x.color}</div>
+                      <div className="muted">SIZE {x.size} <span>·</span> {getColorLabel(x.color)}</div>
                       <div className="bag-qty">QTY: {x.qty}</div>
                       {x.print_enabled && (
                         <div className="muted" style={{ fontSize: 11 }}>
