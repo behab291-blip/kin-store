@@ -41,6 +41,7 @@ export default function Admin() {
   const [edit, setEdit] = useState<any>(null);
   const [galleryUploads, setGalleryUploads] = useState<File[]>([]);
   const [colorUploads, setColorUploads] = useState<Record<string, File>>({});
+  const [colorPrintUploads, setColorPrintUploads] = useState<Record<string, { front?: File; back?: File }>>({});
   const [printFrontUpload, setPrintFrontUpload] = useState<File | null>(null);
   const [printBackUpload, setPrintBackUpload] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,6 +56,7 @@ export default function Admin() {
     back_image_url: "",
     gallery_images: [],
     color_images: {},
+    color_print_images: {},
     print_front_image_url: "",
     print_back_image_url: "",
     colors: "Black, White, Beige, Gray, Navy, Brown, Olive, Burgundy",
@@ -183,6 +185,48 @@ export default function Admin() {
         .map((x: string) => x.trim())
         .filter(Boolean);
 
+      const existingColorPrintImages =
+        edit.color_print_images &&
+        typeof edit.color_print_images === "object" &&
+        !Array.isArray(edit.color_print_images)
+          ? { ...edit.color_print_images }
+          : {};
+      const updatedColorPrintImages: Record<string, { front?: string; back?: string }> = {
+        ...existingColorPrintImages,
+      };
+
+      for (const color of validColors) {
+        const oldImages = updatedColorPrintImages[color] || {};
+        const nextImages: { front?: string; back?: string } = { ...oldImages };
+        const uploads = colorPrintUploads[color] || {};
+
+        if (uploads.front) {
+          nextImages.front = await uploadProductImage(
+            uploads.front,
+            `print-${color.replace(/[^a-zA-Z0-9]/g, "-")}-front`
+          );
+        }
+        if (uploads.back) {
+          nextImages.back = await uploadProductImage(
+            uploads.back,
+            `print-${color.replace(/[^a-zA-Z0-9]/g, "-")}-back`
+          );
+        }
+
+        if (nextImages.front || nextImages.back) {
+          updatedColorPrintImages[color] = nextImages;
+        } else {
+          delete updatedColorPrintImages[color];
+        }
+      }
+
+      const cleanedColorPrintImages: Record<string, { front?: string; back?: string }> = {};
+      for (const color of validColors) {
+        if (updatedColorPrintImages[color]) {
+          cleanedColorPrintImages[color] = updatedColorPrintImages[color];
+        }
+      }
+
       const cleanedColorImages: Record<string, string> = {};
 
       for (const color of validColors) {
@@ -227,6 +271,7 @@ export default function Admin() {
 
         gallery_images: [...existingGallery, ...uploadedGallery],
         color_images: cleanedColorImages,
+        color_print_images: cleanedColorPrintImages,
 
         // صور الطباعة مستقلة تمامًا عن صور الألوان.
         print_front_image_url: printFrontImage,
@@ -284,6 +329,7 @@ export default function Admin() {
   function resetUploads() {
     setGalleryUploads([]);
     setColorUploads({});
+    setColorPrintUploads({});
     setPrintFrontUpload(null);
     setPrintBackUpload(null);
   }
@@ -545,6 +591,70 @@ export default function Admin() {
                                 صورة جديدة: {colorUploads[color].name}
                               </small>
                             )}
+
+                            <div style={{ borderTop: "1px solid #eee", marginTop: 12, paddingTop: 10 }}>
+                              <b style={{ display: "block", fontSize: 13 }}>صور الطباعة لهذا اللون</b>
+                              <small className="muted">ارفعي الوش والظهر بنفس لون القطعة.</small>
+                              {(["front", "back"] as const).map((side) => {
+                                const sideLabel = side === "front" ? "الوش" : "الضهر";
+                                const savedUrl = edit.color_print_images?.[color]?.[side] || "";
+                                const selectedFile = colorPrintUploads[color]?.[side];
+                                return (
+                                  <div key={`${color}-${side}`} style={{ marginTop: 9 }}>
+                                    <label className="field">
+                                      صورة {sideLabel} للطباعة
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={(e) => {
+                                          const file = e.target.files?.[0];
+                                          if (!file) return;
+                                          setColorPrintUploads((old) => ({
+                                            ...old,
+                                            [color]: { ...(old[color] || {}), [side]: file },
+                                          }));
+                                        }}
+                                      />
+                                    </label>
+                                    {savedUrl && (
+                                      <img
+                                        src={savedUrl}
+                                        alt={`${color} ${sideLabel} print preview`}
+                                        style={{ width: 90, height: 90, objectFit: "contain", display: "block", marginTop: 5 }}
+                                      />
+                                    )}
+                                    {selectedFile && <small className="muted">ملف جديد: {selectedFile.name}</small>}
+                                    {(savedUrl || selectedFile) && (
+                                      <button
+                                        type="button"
+                                        className="danger"
+                                        style={{ display: "block", marginTop: 5, fontSize: 11 }}
+                                        onClick={() => {
+                                          setEdit((old: any) => {
+                                            const nextMap = { ...(old.color_print_images || {}) };
+                                            const nextColor = { ...(nextMap[color] || {}) };
+                                            delete nextColor[side];
+                                            if (nextColor.front || nextColor.back) nextMap[color] = nextColor;
+                                            else delete nextMap[color];
+                                            return { ...old, color_print_images: nextMap };
+                                          });
+                                          setColorPrintUploads((old) => {
+                                            const next = { ...old };
+                                            const nextColor = { ...(next[color] || {}) };
+                                            delete nextColor[side];
+                                            if (nextColor.front || nextColor.back) next[color] = nextColor;
+                                            else delete next[color];
+                                            return next;
+                                          });
+                                        }}
+                                      >
+                                        حذف صورة {sideLabel}
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
 
                             {currentImage && (
                               <button
@@ -856,6 +966,12 @@ export default function Admin() {
                                 typeof p.color_images === "object" &&
                                 !Array.isArray(p.color_images)
                                   ? p.color_images
+                                  : {},
+                              color_print_images:
+                                p.color_print_images &&
+                                typeof p.color_print_images === "object" &&
+                                !Array.isArray(p.color_print_images)
+                                  ? p.color_print_images
                                   : {},
                               print_front_image_url:
                                 p.print_front_image_url || "",
